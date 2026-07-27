@@ -1211,7 +1211,8 @@ function calcDay(date){
       orders++;
       const cp=r.costPrice||0;
       costTotal+=cp*r.qty;
-      profit+=(r.price-cp)*r.qty;
+      // 毛利按实收计算（抹零后的真实毛利）
+      profit+=(r.paidPrice!==undefined?r.paidPrice:r.price-cp)*r.qty;
     }else if(r.type==='in'){
       inQty+=r.qty;
     }else if(r.type==='return'){
@@ -1243,7 +1244,7 @@ function renderHome(){
     html=`<p>📊 今天共完成 <strong>${c.orders}</strong> 笔销售，售出 <strong>${c.sold}</strong> 件，应收 <strong>¥${fmtMoney(c.revenue)}</strong>，实收 <strong>¥${fmtMoney(c.paidTotal)}</strong>${diffStr}。</p>`;
     if(c.revenue>0){
       const avg=c.sold>0?c.revenue/c.sold:0;
-      html+=`<p>💰 客单价 <strong>¥${fmtMoney(c.orders>0?c.revenue/c.orders:0)}</strong>，件均价 <strong>¥${fmtMoney(avg)}</strong>，毛利率 <strong>${c.revenue>0?(c.profit/c.revenue*100).toFixed(0):0}%</strong>。</p>`;
+      html+=`<p>💰 客单价 <strong>¥${fmtMoney(c.orders>0?c.paidTotal/c.orders:0)}</strong>，件均价 <strong>¥${fmtMoney(c.sold>0?c.paidTotal/c.sold:0)}</strong>，毛利率 <strong>${c.paidTotal>0?(c.profit/c.paidTotal*100).toFixed(0):0}%</strong>。</p>`;
       if(c.revenue>=2000)html+='<p>🎉 业绩亮眼，继续保持！</p>';
       else if(c.revenue>=500)html+='<p>👍 稳扎稳打，再接再厉。</p>';
       else html+='<p>💪 加油，今天还有机会！</p>';
@@ -1324,7 +1325,7 @@ function renderStats(){
   const diffStr=Math.abs(diff)<0.01?'':(diff<0?`，少收 <strong>¥${fmtMoney(Math.abs(diff))}</strong>`:`，多收 <strong>¥${fmtMoney(diff)}</strong>`);
   let html=`<p>📊 ${formatDate(statsDate)}：应收 <strong>¥${fmtMoney(c.revenue)}</strong>，实收 <strong>¥${fmtMoney(c.paidTotal)}</strong>${diffStr}，毛利 <strong>¥${fmtMoney(c.profit)}</strong>。</p>`;
   if(c.revenue>0){
-    html+=`<p>💰 毛利率 <strong>${(c.profit/c.revenue*100).toFixed(0)}%</strong>。</p>`;
+    html+=`<p>💰 毛利率 <strong>${(c.profit/c.paidTotal*100).toFixed(0)}%</strong>。</p>`;
   }
   if(c.inQty>0){
     html+=`<p>📦 当日进货 <strong>${c.inQty}</strong> 件。</p>`;
