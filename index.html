@@ -1211,8 +1211,9 @@ function calcDay(date){
       orders++;
       const cp=r.costPrice||0;
       costTotal+=cp*r.qty;
-      // 毛利按实收计算（抹零后的真实毛利）
-      profit+=(r.paidPrice!==undefined?r.paidPrice:r.price-cp)*r.qty;
+      // 毛利 = (实收单价 - 进价) × 数量
+      const actualPaid=r.paidPrice!==undefined?r.paidPrice:r.price;
+      profit+=(actualPaid-cp)*r.qty;
     }else if(r.type==='in'){
       inQty+=r.qty;
     }else if(r.type==='return'){
