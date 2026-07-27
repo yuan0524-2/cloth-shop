@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e23b6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="服装店记账">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>服装店记账</title>
+<style>
+:root{
+  --primary:#e23b6e;
+  --primary-dark:#b82a55;
+  --primary-light:#fce4ec;
+  --income:#2e9e5b;
+  --expense:#e85d3b;
+  --bg:#f5f6f8;
+  --card:#ffffff;
+  --text:#1f2330;
+  --text-sub:#7a7f8c;
+  --border:#eceef3;
+  --shadow:0 2px 12px rgba(30,35,55,.06);
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:15px;
+  line-height:1.5;
+  padding-top:calc(56px + var(--safe-top));
+  padding-bottom:calc(72px + var(--safe-bottom));
+  -webkit-font-smoothing:antialiased;
+}
+/* 顶部栏 */
+.topbar{
+  position:fixed;top:0;left:0;right:0;
+  height:calc(56px + var(--safe-top));
+  padding-top:var(--safe-top);
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  color:#fff;
+  display:flex;align-items:center;justify-content:space-between;
+  padding-left:16px;padding-right:16px;
+  z-index:100;
+  box-shadow:0 2px 10px rgba(226,59,110,.25);
+}
+.topbar h1{font-size:18px;font-weight:600;letter-spacing:.5px;}
+.topbar .date{font-size:12px;opacity:.9;}
+
+/* 底部导航 */
+.tabbar{
+  position:fixed;bottom:0;left:0;right:0;
+  height:calc(64px + var(--safe-bottom));
+  padding-bottom:var(--safe-bottom);
+  background:#fff;
+  border-top:1px solid var(--border);
+  display:flex;
+  z-index:100;
+}
+.tabbar button{
+  flex:1;background:none;border:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--text-sub);font-size:11px;gap:3px;
+  cursor:pointer;transition:color .2s;
+}
+.tabbar button .ico{font-size:20px;line-height:1;}
+.tabbar button.active{color:var(--primary);font-weight:600;}
+
+/* 主体 */
+.view{display:none;padding:14px 12px;}
+.view.active{display:block;animation:fade .25s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+/* 卡片 */
+.card{
+  background:var(--card);
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:12px;
+  box-shadow:var(--shadow);
+}
+.card-title{
+  font-size:14px;font-weight:600;color:var(--text);
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px;
+}
+.card-title .sub{font-size:12px;font-weight:400;color:var(--text-sub);}
+
+/* 数字概览 */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.stat-box{
+  border-radius:12px;padding:12px 14px;color:#fff;
+  position:relative;overflow:hidden;
+}
+.stat-box .label{font-size:12px;opacity:.92;}
+.stat-box .value{font-size:22px;font-weight:700;margin-top:4px;letter-spacing:.5px;}
+.stat-box .unit{font-size:12px;font-weight:400;margin-left:3px;opacity:.9;}
+.stat-income{background:linear-gradient(135deg,#34a86a,#1f7a4a);}
+.stat-sold{background:linear-gradient(135deg,#4a7bd8,#2f57a8);}
+.stat-stock{background:linear-gradient(135deg,#9b6ad8,#6f44a8);}
+.stat-count{background:linear-gradient(135deg,#f0a040,#cc6e1a);}
+.stat-profit{background:linear-gradient(135deg,#2e9e5b,#1a7a44);}
+
+/* 列表 */
+.list-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--border);
+}
+.list-item:last-child{border-bottom:none;}
+.list-item .name{font-size:14px;font-weight:500;}
+.list-item .meta{font-size:12px;color:var(--text-sub);margin-top:2px;}
+.list-item .amt{font-weight:600;}
+.amt.pos{color:var(--income);}
+.amt.neg{color:var(--expense);}
+.tag{display:inline-block;padding:1px 7px;border-radius:8px;font-size:11px;font-weight:600;margin-right:4px;}
+.tag-sale{background:var(--primary-light);color:var(--primary-dark);}
+.tag-in{background:#e3f0ff;color:#2f57a8;}
+.tag-out{background:#f0e3ff;color:#6f44a8;}
+
+/* 按钮 */
+.btn{
+  display:block;width:100%;
+  padding:13px;border:none;border-radius:12px;
+  background:var(--primary);color:#fff;
+  font-size:15px;font-weight:600;
+  cursor:pointer;transition:.2s;
+}
+.btn:active{transform:scale(.98);background:var(--primary-dark);}
+.btn-row{display:flex;gap:8px;margin-top:10px;}
+.btn-row .btn{flex:1;}
+.btn-out{background:#fff;color:var(--text);border:1px solid var(--border);}
+.btn-out:active{background:#f0f0f0;}
+.btn-ghost{background:transparent;color:var(--primary);border:1px solid var(--primary);}
+.btn-green{background:linear-gradient(135deg,#34a86a,#1f7a4a);}
+.btn-green:active{background:#1a7a44;}
+.btn-blue{background:linear-gradient(135deg,#4a7bd8,#2f57a8);}
+.btn-blue:active{background:#2f57a8;}
+
+/* 表单 */
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:13px;color:var(--text-sub);margin-bottom:5px;}
+.field input,.field select,.field textarea{
+  width:100%;padding:11px 12px;font-size:15px;
+  border:1px solid var(--border);border-radius:10px;
+  background:#fafbfc;color:var(--text);
+  font-family:inherit;
+  -webkit-appearance:none;appearance:none;
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  outline:none;border-color:var(--primary);background:#fff;
+}
+.field input:disabled,.field select:disabled{background:#f0f0f0;color:var(--text-sub);}
+.field-row{display:flex;gap:10px;}
+.field-row .field{flex:1;}
+.field select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237a7f8c' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;
+}
+
+/* 空状态 */
+.empty{text-align:center;padding:30px 10px;color:var(--text-sub);}
+.empty .ico{font-size:40px;opacity:.4;margin-bottom:8px;}
+
+/* 日报总结 */
+.summary-box{
+  background:linear-gradient(135deg,#fff6f9,#fff);
+  border:1px solid var(--primary-light);
+  border-radius:12px;padding:14px;
+}
+.summary-box p{font-size:13px;line-height:1.7;color:var(--text);}
+.summary-box p strong{color:var(--primary-dark);}
+
+/* 历史日期选择 */
+.date-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.date-nav button{
+  width:36px;height:36px;border-radius:50%;border:1px solid var(--border);
+  background:#fff;font-size:16px;cursor:pointer;
+}
+.date-nav .cur{font-weight:600;font-size:15px;}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:calc(80px + var(--safe-bottom));left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.78);color:#fff;
+  padding:10px 18px;border-radius:22px;font-size:13px;
+  z-index:999;opacity:0;transition:.3s;pointer-events:none;
+  max-width:80%;text-align:center;
+}
+.toast.show{opacity:1;}
+
+/* 弹窗 */
+.modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.4);
+  display:none;align-items:flex-end;justify-content:center;z-index:200;
+}
+.modal.show{display:flex;animation:fade .2s;}
+.modal-content{
+  background:#fff;width:100%;max-width:520px;
+  border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--safe-bottom));
+  max-height:85vh;overflow-y:auto;animation:slideup .25s ease;
+}
+@keyframes slideup{from{transform:translateY(100%);}to{transform:none;}}
+.modal-title{font-size:16px;font-weight:600;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
+.modal-title .close{font-size:22px;color:var(--text-sub);cursor:pointer;line-height:1;}
+
+/* 日历热力图 */
+.heatmap{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.heatmap .cell{
+  aspect-ratio:1;border-radius:5px;background:#eee;
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;color:rgba(0,0,0,.5);
+}
+.heatmap .lv1{background:#ffd1dc;}
+.heatmap .lv2{background:#ff9bb3;}
+.heatmap .lv3{background:#f0658a;color:#fff;}
+.heatmap .lv4{background:#c11d4e;color:#fff;}
+
+/* 商品列表项 */
+.product-item{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.product-item:last-child{border-bottom:none;}
+.product-item .pcode{font-size:12px;color:var(--text-sub);background:#f0f1f5;padding:1px 6px;border-radius:6px;margin-left:6px;}
+.product-item .pprices{font-size:12px;color:var(--text-sub);margin-top:3px;}
+.product-item .pprices .in{color:var(--expense);}
+.product-item .pprices .out{color:var(--income);}
+.product-item .pstock{font-size:13px;text-align:right;}
+.product-item .pstock .num{font-weight:700;font-size:18px;}
+.stock-low{color:var(--expense)!important;}
+.stock-zero{color:var(--text-sub)!important;}
+
+/* 销售选择商品 */
+.pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.pick-item{
+  padding:10px;border:1px solid var(--border);border-radius:10px;
+  background:#fafbfc;cursor:pointer;text-align:left;
+}
+.pick-item.active{border-color:var(--primary);background:var(--primary-light);}
+.pick-item .pn{font-size:13px;font-weight:600;}
+.pick-item .pm{font-size:11px;color:var(--text-sub);margin-top:2px;}
+
+/* 操作小按钮 */
+.icon-btn{
+  border:1px solid var(--border);background:#fff;border-radius:50%;
+  width:28px;height:28px;font-size:14px;cursor:pointer;color:var(--text-sub);
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.icon-btn:active{background:#f0f0f0;}
+
+.qty-ctrl{display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 0;}
+.qty-ctrl button{
+  width:40px;height:40px;border-radius:50%;border:none;
+  background:var(--primary);color:#fff;font-size:20px;cursor:pointer;
+}
+.qty-ctrl button:active{background:var(--primary-dark);}
+.qty-ctrl .qv{font-size:22px;font-weight:700;min-width:50px;text-align:center;}
+
+.price-tag{
+  display:inline-block;padding:2px 8px;border-radius:6px;
+  background:var(--primary-light);color:var(--primary-dark);
+  font-size:12px;font-weight:600;
+}
+
+/* 图片上传 */
+.img-upload{
+  display:flex;align-items:center;gap:12px;
+}
+.img-preview{
+  width:72px;height:72px;border-radius:10px;
+  border:1px dashed var(--border);background:#fafbfc;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;flex-shrink:0;position:relative;
+}
+.img-preview img{width:100%;height:100%;object-fit:cover;}
+.img-preview .placeholder{font-size:24px;color:var(--text-sub);opacity:.5;}
+.img-actions{display:flex;flex-direction:column;gap:6px;flex:1;}
+.img-actions button{
+  padding:8px;border:1px solid var(--border);border-radius:8px;
+  background:#fff;font-size:12px;color:var(--text);cursor:pointer;
+}
+.img-actions button:active{background:#f0f0f0;}
+.img-actions .btn-clear{color:var(--expense);}
+
+/* 商品列表中的小图 */
+.prod-thumb{
+  width:42px;height:42px;border-radius:8px;object-fit:cover;
+  background:#f0f1f5;flex-shrink:0;
+}
+.prod-thumb-empty{
+  width:42px;height:42px;border-radius:8px;background:#f0f1f5;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;opacity:.4;flex-shrink:0;
+}
+
+/* 销售选择中的商品图 */
+.pick-prod-img{
+  width:34px;height:34px;border-radius:6px;object-fit:cover;
+  background:#f0f1f5;flex-shrink:0;
+}
+
+/* 返货按钮 */
+.btn-orange{background:linear-gradient(135deg,#f0a040,#cc6e1a);}
+.btn-orange:active{background:#cc6e1a;}
+
+/* 销售购物车 */
+.cart-list{margin-bottom:12px;}
+.cart-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px;border:1px solid var(--border);border-radius:10px;
+  background:#fafbfc;margin-bottom:8px;
+}
+.cart-item .ci-img{
+  width:40px;height:40px;border-radius:6px;object-fit:cover;
+  background:#f0f1f5;flex-shrink:0;
+}
+.cart-item .ci-img-empty{
+  width:40px;height:40px;border-radius:6px;background:#f0f1f5;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;opacity:.4;flex-shrink:0;
+}
+.cart-item .ci-info{flex:1;min-width:0;}
+.cart-item .ci-name{font-size:13px;font-weight:600;}
+.cart-item .ci-meta{font-size:11px;color:var(--text-sub);margin-top:2px;}
+.cart-item .ci-amt{font-size:13px;font-weight:700;color:var(--income);}
+.cart-item .ci-del{
+  width:26px;height:26px;border-radius:50%;border:none;
+  background:#ffe5e5;color:var(--expense);font-size:14px;
+  cursor:pointer;flex-shrink:0;
+}
+.cart-empty{
+  text-align:center;padding:20px 10px;color:var(--text-sub);
+  font-size:13px;border:1px dashed var(--border);border-radius:10px;
+}
+.cart-total{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 14px;border-radius:10px;
+  background:linear-gradient(135deg,#fff6f9,#fff);
+  border:1px solid var(--primary-light);
+  margin-bottom:12px;
+}
+.cart-total .ct-label{font-size:13px;color:var(--text-sub);}
+.cart-total .ct-value{font-size:20px;font-weight:700;color:var(--primary-dark);}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>👗 服装店记账</h1>
+    <div class="date" id="topDate"></div>
+  </div>
+</div>
+
+<!-- 首页 -->
+<div class="view active" id="view-home">
+  <div class="card">
+    <div class="card-title">今日概览 <span class="sub" id="homeDate"></span></div>
+    <div class="stat-grid">
+      <div class="stat-box stat-income">
+        <div class="label">今日营业额</div>
+        <div class="value">¥<span id="sRevenue">0</span></div>
+      </div>
+      <div class="stat-box stat-profit">
+        <div class="label">今日毛利</div>
+        <div class="value">¥<span id="sProfit">0</span></div>
+      </div>
+      <div class="stat-box stat-sold">
+        <div class="label">卖出件数</div>
+        <div class="value"><span id="sSold">0</span><span class="unit">件</span></div>
+      </div>
+      <div class="stat-box stat-stock">
+        <div class="label">当前库存</div>
+        <div class="value"><span id="sStock">0</span><span class="unit">件</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row" style="margin-top:0;margin-bottom:12px;">
+    <button class="btn btn-green" onclick="openSale()">💰 销售出单</button>
+    <button class="btn btn-blue" onclick="openPurchase()">📥 进货入库</button>
+    <button class="btn btn-orange" onclick="openReturn()">↩️ 返货出库</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">今日日报总结</div>
+    <div class="summary-box" id="todaySummary"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">今日销售记录 <span class="sub" id="todayCount"></span></div>
+    <div id="todayList"></div>
+  </div>
+</div>
+
+<!-- 商品管理 -->
+<div class="view" id="view-products">
+  <div class="card">
+    <div class="card-title">商品库存管理 <span class="sub" id="prodCount"></span></div>
+    <button class="btn" onclick="openProduct()">➕ 新增商品</button>
+  </div>
+  <div class="card">
+    <div class="card-title">商品列表（货号/进价/卖价/库存）</div>
+    <div id="productList"></div>
+  </div>
+</div>
+
+<!-- 统计 -->
+<div class="view" id="view-stats">
+  <div class="card">
+    <div class="card-title">选择日期</div>
+    <div class="date-nav">
+      <button onclick="shiftDay(-1)">‹</button>
+      <div class="cur" id="statsDate"></div>
+      <button onclick="shiftDay(1)">›</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box stat-income">
+        <div class="label">营业额</div>
+        <div class="value">¥<span id="dRevenue">0</span></div>
+      </div>
+      <div class="stat-box stat-profit">
+        <div class="label">毛利</div>
+        <div class="value">¥<span id="dProfit">0</span></div>
+      </div>
+      <div class="stat-box stat-sold">
+        <div class="label">销售件数</div>
+        <div class="value"><span id="dSold">0</span><span class="unit">件</span></div>
+      </div>
+      <div class="stat-box stat-count">
+        <div class="label">返货件数</div>
+        <div class="value"><span id="dReturn">0</span><span class="unit">件</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">当日总结</div>
+    <div class="summary-box" id="daySummary"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">当日明细</div>
+    <div id="dayList"></div>
+  </div>
+</div>
+
+<!-- 历史 -->
+<div class="view" id="view-history">
+  <div class="card">
+    <div class="card-title">近30天营业热力图</div>
+    <div class="heatmap" id="heatmap"></div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:11px;color:var(--text-sub);">
+      <span>少</span>
+      <span style="width:14px;height:14px;background:#eee;border-radius:3px;"></span>
+      <span style="width:14px;height:14px;background:#ffd1dc;border-radius:3px;"></span>
+      <span style="width:14px;height:14px;background:#ff9bb3;border-radius:3px;"></span>
+      <span style="width:14px;height:14px;background:#f0658a;border-radius:3px;"></span>
+      <span style="width:14px;height:14px;background:#c11d4e;border-radius:3px;"></span>
+      <span>多</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">本月汇总 <span class="sub" id="monthLabel"></span></div>
+    <div class="stat-grid">
+      <div class="stat-box stat-income">
+        <div class="label">月营业额</div>
+        <div class="value">¥<span id="mRevenue">0</span></div>
+      </div>
+      <div class="stat-box stat-sold">
+        <div class="label">月销量</div>
+        <div class="value"><span id="mSold">0</span><span class="unit">件</span></div>
+      </div>
+    </div>
+    <div style="margin-top:10px;font-size:13px;color:var(--text-sub);" id="monthAvg"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">历史日期记录</div>
+    <div id="historyList"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">数据管理</div>
+    <div class="btn-row">
+      <button class="btn btn-out" onclick="exportData()">📤 导出数据</button>
+      <button class="btn btn-out" onclick="importData()">📥 导入数据</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="clearAllData()">🗑️ 清空所有数据</button>
+    </div>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="doImport(event)">
+  </div>
+</div>
+
+<!-- 底部导航 -->
+<div class="tabbar">
+  <button class="active" onclick="switchTab('home',this)"><span class="ico">🏠</span>首页</button>
+  <button onclick="switchTab('products',this)"><span class="ico">👗</span>商品</button>
+  <button onclick="switchTab('stats',this)"><span class="ico">📊</span>统计</button>
+  <button onclick="switchTab('history',this)"><span class="ico">📅</span>历史</button>
+</div>
+
+<!-- 销售出单弹窗 -->
+<div class="modal" id="saleModal">
+  <div class="modal-content">
+    <div class="modal-title">
+      <span>💰 销售出单</span>
+      <span class="close" onclick="closeModal('saleModal')">×</span>
+    </div>
+    <div class="field">
+      <label>输入货号</label>
+      <input type="text" id="saleCode" placeholder="如：A001" list="saleCodeList" inputmode="text">
+      <datalist id="saleCodeList"></datalist>
+    </div>
+    <div id="saleProdInfo" style="display:none;margin:-6px 0 12px;padding:10px 12px;background:#fafbfc;border-radius:10px;font-size:13px;color:var(--text-sub);">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>数量</label>
+        <div class="qty-ctrl" style="padding:0;">
+          <button onclick="saleQty(-1)">−</button>
+          <span class="qv" id="saleQty">1</span>
+          <button onclick="saleQty(1)">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>售价（元/件）</label>
+        <input type="number" id="salePrice" placeholder="0" step="0.01" inputmode="decimal">
+      </div>
+    </div>
+    <button class="btn btn-out" onclick="addToCart()" style="margin-bottom:12px;">➕ 加入清单</button>
+
+    <div class="card-title" style="margin-bottom:8px;">本单清单 <span class="sub" id="cartCount"></span></div>
+    <div class="cart-list" id="cartList"></div>
+
+    <div class="cart-total">
+      <span class="ct-label">合计（<span id="cartPieces">0</span> 件）</span>
+      <span class="ct-value">¥<span id="cartTotal">0</span></span>
+    </div>
+    <div class="field">
+      <label>备注（可选）</label>
+      <input type="text" id="saleNote" placeholder="如：客户、尺码">
+    </div>
+    <button class="btn btn-green" onclick="saveSale()">✓ 确认出单</button>
+  </div>
+</div>
+
+<!-- 进货入库弹窗 -->
+<div class="modal" id="purchaseModal">
+  <div class="modal-content">
+    <div class="modal-title">
+      <span>📥 进货入库</span>
+      <span class="close" onclick="closeModal('purchaseModal')">×</span>
+    </div>
+    <div class="field">
+      <label>选择商品（或新增）</label>
+      <select id="purProd" onchange="onPurProdChange()">
+        <option value="">— 选择已有商品 —</option>
+        <option value="__new">➕ 新商品…</option>
+      </select>
+    </div>
+    <div id="purNewFields" style="display:none;">
+      <div class="field-row">
+        <div class="field">
+          <label>货号</label>
+          <input type="text" id="purCode" placeholder="如：A001">
+        </div>
+        <div class="field">
+          <label>颜色</label>
+          <input type="text" id="purColor" placeholder="如：红色">
+        </div>
+      </div>
+      <div class="field">
+        <label>商品名称</label>
+        <input type="text" id="purName" placeholder="如：连衣裙">
+      </div>
+    </div>
+    <div class="field">
+      <label>商品图片</label>
+      <div class="img-upload">
+        <div class="img-preview" id="purImgPreview">
+          <span class="placeholder">📷</span>
+        </div>
+        <div class="img-actions">
+          <button onclick="document.getElementById('purImgFile').click()">选择图片</button>
+          <button class="btn-clear" onclick="clearPurImg()">移除</button>
+        </div>
+        <input type="file" id="purImgFile" accept="image/*" style="display:none" onchange="onPurImgChange(event)">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>进货价（元/件）</label>
+        <input type="number" id="purCost" placeholder="0" step="0.01" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label>销售价（元/件）</label>
+        <input type="number" id="purSellPrice" placeholder="0" step="0.01" inputmode="decimal">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>进货数量</label>
+        <input type="number" id="purQty" placeholder="1" value="1" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>金额合计</label>
+        <input type="text" id="purTotal" placeholder="¥0" disabled>
+      </div>
+    </div>
+    <div class="field">
+      <label>备注（可选）</label>
+      <input type="text" id="purNote" placeholder="如：供应商、批次">
+    </div>
+    <button class="btn btn-blue" onclick="savePurchase()">✓ 确认入库</button>
+  </div>
+</div>
+
+<!-- 返货出库弹窗 -->
+<div class="modal" id="returnModal">
+  <div class="modal-content">
+    <div class="modal-title">
+      <span>↩️ 返货出库</span>
+      <span class="close" onclick="closeModal('returnModal')">×</span>
+    </div>
+    <div style="background:#fff7e6;border:1px solid #ffe0a0;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#cc6e1a;">
+      ℹ️ 返货只减少库存，不计入营业额（如：退回供应商、调拨他店、损耗等）
+    </div>
+    <div class="field">
+      <label>选择商品</label>
+      <select id="retProd" onchange="onRetProdChange()">
+        <option value="">— 请选择商品 —</option>
+      </select>
+    </div>
+    <div id="retProdInfo" style="display:none;margin:-6px 0 12px;padding:10px 12px;background:#fafbfc;border-radius:10px;font-size:13px;color:var(--text-sub);">
+    </div>
+    <div class="field">
+      <label>返货数量</label>
+      <div class="qty-ctrl">
+        <button onclick="retQty(-1)">−</button>
+        <span class="qv" id="retQty">1</span>
+        <button onclick="retQty(1)">+</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>返货原因（可选）</label>
+      <input type="text" id="retReason" placeholder="如：退回供应商/调拨/损耗">
+    </div>
+    <button class="btn btn-orange" onclick="saveReturn()">✓ 确认返货</button>
+  </div>
+</div>
+
+<!-- 新增/编辑商品弹窗 -->
+<div class="modal" id="productModal">
+  <div class="modal-content">
+    <div class="modal-title">
+      <span id="productModalTitle">新增商品</span>
+      <span class="close" onclick="closeModal('productModal')">×</span>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>货号</label>
+        <input type="text" id="pCode" placeholder="如：A001">
+      </div>
+      <div class="field">
+        <label>颜色</label>
+        <input type="text" id="pColor" placeholder="如：红色">
+      </div>
+    </div>
+    <div class="field">
+      <label>商品名称</label>
+      <input type="text" id="pName" placeholder="如：连衣裙">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>进价（元/件）</label>
+        <input type="number" id="pCost" placeholder="0" step="0.01" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label>卖价（元/件）</label>
+        <input type="number" id="pSell" placeholder="0" step="0.01" inputmode="decimal">
+      </div>
+    </div>
+    <div class="field">
+      <label>初始库存（件）</label>
+      <input type="number" id="pStock" placeholder="0" value="0" inputmode="numeric">
+    </div>
+    <input type="hidden" id="pId">
+    <button class="btn" onclick="saveProduct()">✓ 保存商品</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 数据层 ============ */
+const KEY='clothing_shop_data_v3';
+let DB={products:{},records:[]};
+let statsDate=todayStr();
+let saleQtyVal=1;
+let retQtyVal=1;
+let purImgData=''; // 进货图片 base64
+
+function todayStr(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function loadDB(){
+  try{
+    const s=localStorage.getItem(KEY);
+    if(s)DB=JSON.parse(s);
+  }catch(e){console.warn(e);}
+  if(!DB.products)DB.products={};
+  if(!DB.records)DB.records=[];
+  // 兼容旧版本数据：确保每个商品有 image 字段
+  Object.values(DB.products).forEach(p=>{if(p.image===undefined)p.image='';});
+}
+function saveDB(){
+  localStorage.setItem(KEY,JSON.stringify(DB));
+}
+function fmtMoney(n){
+  return Number(n||0).toLocaleString('zh-CN',{minimumFractionDigits:0,maximumFractionDigits:2});
+}
+function genId(){
+  return Date.now()+'_'+Math.random().toString(36).slice(2,6);
+}
+// 生成商品标签 HTML（货号 + 颜色）
+function prodTags(r){
+  let s='';
+  if(r.code)s+=`<span class="pcode" style="margin-left:4px;">${r.code}</span>`;
+  if(r.color)s+=`<span class="pcode" style="margin-left:4px;background:#fff3e0;color:#cc6e1a;">${r.color}</span>`;
+  return s;
+}
+
+/* ============ 弹窗通用 ============ */
+function openModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){
+  document.getElementById(id).classList.remove('show');
+  // 清空表单
+  if(id==='saleModal'){
+    document.getElementById('saleCode').value='';
+    document.getElementById('saleProdInfo').style.display='none';
+    document.getElementById('saleQty').textContent='1';
+    saleQtyVal=1;
+    document.getElementById('salePrice').value='';
+    document.getElementById('saleNote').value='';
+    saleCart=[];
+  }else if(id==='purchaseModal'){
+    document.getElementById('purProd').value='';
+    document.getElementById('purNewFields').style.display='none';
+    ['purCode','purColor','purName','purSellPrice','purCost','purQty','purNote'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('purQty').value='1';
+    clearPurImg();
+  }else if(id==='productModal'){
+    ['pCode','pColor','pName','pCost','pSell','pStock','pId'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('pStock').value='0';
+  }else if(id==='returnModal'){
+    document.getElementById('retProd').value='';
+    document.getElementById('retProdInfo').style.display='none';
+    document.getElementById('retQty').textContent='1';
+    retQtyVal=1;
+    document.getElementById('retReason').value='';
+  }
+}
+
+/* ============ 进货图片 ============ */
+function onPurImgChange(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  if(file.size>2*1024*1024){toast('图片不能超过2MB');return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+    purImgData=reader.result;
+    const preview=document.getElementById('purImgPreview');
+    preview.innerHTML=`<img src="${purImgData}" alt="">`;
+  };
+  reader.readAsDataURL(file);
+}
+function clearPurImg(){
+  purImgData='';
+  document.getElementById('purImgPreview').innerHTML='<span class="placeholder">📷</span>';
+  document.getElementById('purImgFile').value='';
+}
+
+/* ============ 销售出单（购物车模式） ============ */
+let saleCart=[]; // 购物车：[{key,productId,name,code,color,image,price,costPrice,qty}]
+function openSale(){
+  saleCart=[];
+  document.getElementById('saleCode').value='';
+  document.getElementById('saleProdInfo').style.display='none';
+  document.getElementById('salePrice').value='';
+  document.getElementById('saleNote').value='';
+  saleQtyVal=1;
+  document.getElementById('saleQty').textContent='1';
+  refreshSaleCodeList();
+  renderCart();
+  openModal('saleModal');
+  setTimeout(()=>document.getElementById('saleCode').focus(),300);
+}
+// 刷新货号提示列表
+function refreshSaleCodeList(){
+  const codes=Object.values(DB.products).filter(p=>p.stock>0&&p.code).map(p=>p.code);
+  const list=document.getElementById('saleCodeList');
+  list.innerHTML=codes.map(c=>`<option value="${c}">`).join('');
+}
+// 货号输入时匹配商品
+function onSaleCodeInput(){
+  const code=document.getElementById('saleCode').value.trim();
+  const info=document.getElementById('saleProdInfo');
+  if(!code){
+    info.style.display='none';
+    document.getElementById('salePrice').value='';
+    return;
+  }
+  // 按货号匹配（也允许按名称匹配）
+  const p=Object.values(DB.products).find(p=>p.code===code)||Object.values(DB.products).find(p=>p.name===code);
+  if(p){
+    info.style.display='block';
+    const imgHtml=p.image?`<img src="${p.image}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px;">`:'';
+    info.innerHTML=`${imgHtml}<strong>${p.name}</strong>${p.color?` · ${p.color}`:''} · 库存 <strong>${p.stock}</strong>件 · 进价 ¥${fmtMoney(p.costPrice)} · 卖价 <span class="price-tag">¥${fmtMoney(p.sellPrice)}</span>`;
+    document.getElementById('salePrice').value=p.sellPrice||'';
+    saleQtyVal=1;
+    document.getElementById('saleQty').textContent='1';
+  }else{
+    info.style.display='block';
+    info.innerHTML=`<span style="color:var(--expense);">未找到货号「${code}」的商品</span>`;
+    document.getElementById('salePrice').value='';
+  }
+}
+function saleQty(n){
+  const code=document.getElementById('saleCode').value.trim();
+  const p=findProdByCode(code);
+  const max=p?p.stock:999;
+  saleQtyVal=Math.max(1,Math.min(max,saleQtyVal+n));
+  document.getElementById('saleQty').textContent=saleQtyVal;
+}
+function findProdByCode(code){
+  return Object.values(DB.products).find(p=>p.code===code)||Object.values(DB.products).find(p=>p.name===code);
+}
+// 加入购物车
+function addToCart(){
+  const code=document.getElementById('saleCode').value.trim();
+  if(!code){toast('请输入货号');return;}
+  const p=findProdByCode(code);
+  if(!p){toast('未找到该货号的商品');return;}
+  const price=parseFloat(document.getElementById('salePrice').value)||0;
+  if(price<=0){toast('请填写售价');return;}
+  if(saleQtyVal<=0){toast('数量必须大于0');return;}
+  // 计算同商品在购物车中已有数量 + 本次
+  const existing=saleCart.filter(c=>c.productId===p.id).reduce((a,b)=>a+b.qty,0);
+  if(existing+saleQtyVal>p.stock){
+    toast(`库存不足，${p.name} 仅剩 ${p.stock} 件（清单已含 ${existing} 件）`);
+    return;
+  }
+  // 如果购物车已有同商品同售价，合并数量
+  const idx=saleCart.findIndex(c=>c.productId===p.id&&c.price===price);
+  if(idx>=0){
+    saleCart[idx].qty+=saleQtyVal;
+  }else{
+    saleCart.push({
+      key:genId(),productId:p.id,name:p.name,code:p.code||'',color:p.color||'',
+      image:p.image||'',price:price,costPrice:p.costPrice||0,qty:saleQtyVal
+    });
+  }
+  // 清空输入，准备下一件
+  document.getElementById('saleCode').value='';
+  document.getElementById('saleProdInfo').style.display='none';
+  document.getElementById('salePrice').value='';
+  saleQtyVal=1;
+  document.getElementById('saleQty').textContent='1';
+  renderCart();
+  toast('✓ 已加入清单');
+  document.getElementById('saleCode').focus();
+}
+function removeFromCart(key){
+  saleCart=saleCart.filter(c=>c.key!==key);
+  renderCart();
+}
+function renderCart(){
+  const list=document.getElementById('cartList');
+  document.getElementById('cartCount').textContent=saleCart.length?`${saleCart.length} 种`:'';
+  if(saleCart.length===0){
+    list.innerHTML='<div class="cart-empty">清单为空，输入货号后点"加入清单"</div>';
+  }else{
+    list.innerHTML=saleCart.map(c=>{
+      const img=c.image?`<img class="ci-img" src="${c.image}" alt="">`:`<div class="ci-img-empty">👗</div>`;
+      return `<div class="cart-item">
+        ${img}
+        <div class="ci-info">
+          <div class="ci-name">${c.name}${c.color?`·${c.color}`:''}</div>
+          <div class="ci-meta">${c.code||'无货号'} · ${c.qty}件 × ¥${fmtMoney(c.price)}</div>
+        </div>
+        <div class="ci-amt">¥${fmtMoney(c.price*c.qty)}</div>
+        <button class="ci-del" onclick="removeFromCart('${c.key}')">×</button>
+      </div>`;
+    }).join('');
+  }
+  // 合计
+  const total=saleCart.reduce((a,b)=>a+b.price*b.qty,0);
+  const pieces=saleCart.reduce((a,b)=>a+b.qty,0);
+  document.getElementById('cartTotal').textContent=fmtMoney(total);
+  document.getElementById('cartPieces').textContent=pieces;
+}
+function saveSale(){
+  if(saleCart.length===0){toast('清单为空，请先加入商品');return;}
+  const note=document.getElementById('saleNote').value.trim();
+  const now=new Date().toTimeString().slice(0,5);
+  // 逐个写入销售记录
+  saleCart.forEach(c=>{
+    DB.records.push({
+      id:genId(),type:'sale',productId:c.productId,name:c.name,code:c.code,color:c.color,
+      price:c.price,costPrice:c.costPrice,qty:c.qty,note:note,
+      date:todayStr(),time:now
+    });
+    // 扣减库存
+    DB.products[c.productId].stock-=c.qty;
+  });
+  const total=saleCart.reduce((a,b)=>a+b.price*b.qty,0);
+  const pieces=saleCart.reduce((a,b)=>a+b.qty,0);
+  const kinds=saleCart.length;
+  saveDB();
+  closeModal('saleModal');
+  toast(`✓ 出单成功：${kinds} 种 ${pieces} 件 ¥${fmtMoney(total)}`);
+  renderAll();
+}
+// 货号输入事件
+document.addEventListener('input',e=>{
+  if(e.target.id==='saleCode')onSaleCodeInput();
+});
+
+/* ============ 进货入库 ============ */
+function openPurchase(){
+  const sel=document.getElementById('purProd');
+  sel.innerHTML='<option value="">— 选择已有商品 —</option><option value="__new">➕ 新商品…</option>'+
+    Object.values(DB.products).map(p=>
+      `<option value="${p.id}">${p.name}${p.color?'·'+p.color:''}（${p.code||'无货号'}）· 当前库存${p.stock}件</option>`
+    ).join('');
+  openModal('purchaseModal');
+}
+function onPurProdChange(){
+  const v=document.getElementById('purProd').value;
+  document.getElementById('purNewFields').style.display=(v==='__new')?'block':'none';
+  // 选已有商品时带出销售价和图片
+  if(v && v!=='__new'){
+    const p=DB.products[v];
+    document.getElementById('purSellPrice').value=p.sellPrice||'';
+    if(p.image){
+      purImgData=p.image;
+      document.getElementById('purImgPreview').innerHTML=`<img src="${purImgData}" alt="">`;
+    }else{
+      clearPurImg();
+    }
+  }else{
+    // 新商品：清空
+    document.getElementById('purSellPrice').value='';
+    clearPurImg();
+  }
+  updatePurTotal();
+}
+function updatePurTotal(){
+  const cost=parseFloat(document.getElementById('purCost').value)||0;
+  const qty=parseInt(document.getElementById('purQty').value)||0;
+  document.getElementById('purTotal').value='¥'+fmtMoney(cost*qty);
+}
+// 进货价/数量变动时更新合计
+document.addEventListener('input',e=>{
+  if(e.target.id==='purCost'||e.target.id==='purQty')updatePurTotal();
+});
+function savePurchase(){
+  const v=document.getElementById('purProd').value;
+  if(!v){toast('请选择商品或新商品');return;}
+  const cost=parseFloat(document.getElementById('purCost').value)||0;
+  const qty=parseInt(document.getElementById('purQty').value)||0;
+  const sellPrice=parseFloat(document.getElementById('purSellPrice').value)||0;
+  if(qty<=0){toast('数量必须大于0');return;}
+  if(cost<=0){toast('请填写进货价');return;}
+  if(sellPrice<=0){toast('请填写销售价');return;}
+  const note=document.getElementById('purNote').value.trim();
+
+  let pid;
+  if(v==='__new'){
+    const code=document.getElementById('purCode').value.trim();
+    const color=document.getElementById('purColor').value.trim();
+    const name=document.getElementById('purName').value.trim();
+    if(!name){toast('请填写商品名称');return;}
+    pid=genId();
+    DB.products[pid]={id:pid,code:code,color:color,name:name,costPrice:cost,sellPrice:sellPrice,stock:0,image:purImgData};
+  }else{
+    pid=v;
+    // 更新进价和销售价（最新）
+    DB.products[pid].costPrice=cost;
+    DB.products[pid].sellPrice=sellPrice;
+    // 如果上传了新图片，更新
+    if(purImgData)DB.products[pid].image=purImgData;
+  }
+
+  // 写入进货记录
+  const p=DB.products[pid];
+  DB.records.push({
+    id:genId(),type:'in',productId:pid,name:p.name,code:p.code||'',color:p.color||'',
+    price:cost,costPrice:cost,qty:qty,note:note,
+    date:todayStr(),time:new Date().toTimeString().slice(0,5)
+  });
+  // 增加库存
+  p.stock+=qty;
+  saveDB();
+  closeModal('purchaseModal');
+  toast('✓ 入库成功');
+  renderAll();
+}
+
+/* ============ 返货出库 ============ */
+function openReturn(){
+  const sel=document.getElementById('retProd');
+  sel.innerHTML='<option value="">— 请选择商品 —</option>'+
+    Object.values(DB.products).filter(p=>p.stock>0).map(p=>
+      `<option value="${p.id}">${p.name}${p.color?'·'+p.color:''}（${p.code||'无货号'}）· 库存${p.stock}件</option>`
+    ).join('');
+  if(Object.values(DB.products).filter(p=>p.stock>0).length===0){
+    sel.innerHTML='<option value="">— 暂无库存商品 —</option>';
+  }
+  openModal('returnModal');
+}
+function onRetProdChange(){
+  const id=document.getElementById('retProd').value;
+  const info=document.getElementById('retProdInfo');
+  if(!id){info.style.display='none';return;}
+  const p=DB.products[id];
+  info.style.display='block';
+  info.innerHTML=`货号 <strong>${p.code||'—'}</strong>${p.color?` · 颜色 <strong>${p.color}</strong>`:''} · 库存 <strong>${p.stock}</strong>件 · 进价 ¥${fmtMoney(p.costPrice)}`;
+  retQtyVal=1;
+  document.getElementById('retQty').textContent='1';
+}
+function retQty(n){
+  const id=document.getElementById('retProd').value;
+  if(!id){toast('请先选择商品');return;}
+  const p=DB.products[id];
+  retQtyVal=Math.max(1,Math.min(p.stock,retQtyVal+n));
+  document.getElementById('retQty').textContent=retQtyVal;
+}
+function saveReturn(){
+  const id=document.getElementById('retProd').value;
+  if(!id){toast('请选择商品');return;}
+  const p=DB.products[id];
+  if(!p){toast('商品不存在');return;}
+  const reason=document.getElementById('retReason').value.trim();
+  if(retQtyVal<=0){toast('数量必须��于0');return;}
+  if(retQtyVal>p.stock){toast(`库存不足，当前仅剩 ${p.stock} 件`);return;}
+
+  // 写入返货记录（type=return，不算营业额）
+  DB.records.push({
+    id:genId(),type:'return',productId:id,name:p.name,code:p.code||'',color:p.color||'',
+    price:0,costPrice:p.costPrice||0,qty:retQtyVal,note:reason,
+    date:todayStr(),time:new Date().toTimeString().slice(0,5)
+  });
+  // 扣减库存
+  p.stock-=retQtyVal;
+  saveDB();
+  closeModal('returnModal');
+  toast('✓ 返货成功');
+  renderAll();
+}
+
+/* ============ 商品管理 ============ */
+function openProduct(id){
+  if(id){
+    const p=DB.products[id];
+    document.getElementById('productModalTitle').textContent='编辑商品';
+    document.getElementById('pId').value=p.id;
+    document.getElementById('pCode').value=p.code||'';
+    document.getElementById('pColor').value=p.color||'';
+    document.getElementById('pName').value=p.name||'';
+    document.getElementById('pCost').value=p.costPrice||'';
+    document.getElementById('pSell').value=p.sellPrice||'';
+    document.getElementById('pStock').value=p.stock||0;
+  }else{
+    document.getElementById('productModalTitle').textContent='新增商品';
+  }
+  openModal('productModal');
+}
+function saveProduct(){
+  const id=document.getElementById('pId').value||genId();
+  const code=document.getElementById('pCode').value.trim();
+  const color=document.getElementById('pColor').value.trim();
+  const name=document.getElementById('pName').value.trim();
+  const cost=parseFloat(document.getElementById('pCost').value)||0;
+  const sell=parseFloat(document.getElementById('pSell').value)||0;
+  const stock=parseInt(document.getElementById('pStock').value)||0;
+  if(!name){toast('请填写商品名称');return;}
+  DB.products[id]=Object.assign({},DB.products[id],{
+    id:id,code:code,color:color,name:name,costPrice:cost,sellPrice:sell,stock:stock
+  });
+  saveDB();
+  closeModal('productModal');
+  toast('✓ 已保存');
+  renderAll();
+}
+function delProduct(id){
+  const p=DB.products[id];
+  if(!confirm(`确定删除商品「${p.name}」吗？\n相关历史记录会保留但不再关联库存。`))return;
+  delete DB.products[id];
+  saveDB();
+  toast('已删除');
+  renderAll();
+}
+function quickStock(id,n){
+  // 快速调整库存
+  const p=DB.products[id];
+  p.stock=Math.max(0,p.stock+n);
+  saveDB();
+  renderAll();
+}
+
+/* ============ 删除记录 ============ */
+function delRecord(id){
+  if(!confirm('确定删除这条记录吗？库存会相应回滚。'))return;
+  const idx=DB.records.findIndex(r=>r.id===id);
+  if(idx<0)return;
+  const r=DB.records[idx];
+  // 回滚库存
+  const p=DB.products[r.productId];
+  if(p){
+    if(r.type==='sale')p.stock+=r.qty;
+    else if(r.type==='in')p.stock=Math.max(0,p.stock-r.qty);
+    else if(r.type==='return')p.stock+=r.qty;
+  }
+  DB.records.splice(idx,1);
+  saveDB();
+  toast('已删除');
+  renderAll();
+}
+
+/* ============ 渲染 ============ */
+function switchTab(name,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function getDayRecords(date){
+  return DB.records.filter(r=>r.date===date);
+}
+function calcDay(date){
+  const recs=getDayRecords(date);
+  let revenue=0,sold=0,orders=0,inQty=0,returnQty=0,costTotal=0,profit=0;
+  recs.forEach(r=>{
+    if(r.type==='sale'){
+      revenue+=r.price*r.qty;
+      sold+=r.qty;
+      orders++;
+      const cp=r.costPrice||0;
+      costTotal+=cp*r.qty;
+      profit+=(r.price-cp)*r.qty;
+    }else if(r.type==='in'){
+      inQty+=r.qty;
+    }else if(r.type==='return'){
+      returnQty+=r.qty;
+    }
+  });
+  return {revenue,sold,orders,inQty,returnQty,costTotal,profit};
+}
+
+function renderHome(){
+  const today=todayStr();
+  const c=calcDay(today);
+  document.getElementById('topDate').textContent=formatDate(today);
+  document.getElementById('homeDate').textContent=formatDate(today);
+  document.getElementById('sRevenue').textContent=fmtMoney(c.revenue);
+  document.getElementById('sProfit').textContent=fmtMoney(c.profit);
+  document.getElementById('sSold').textContent=c.sold;
+  const totalStock=Object.values(DB.products).reduce((a,b)=>a+(b.stock||0),0);
+  document.getElementById('sStock').textContent=totalStock;
+
+  // 今日总结
+  let html='';
+  if(c.revenue===0 && c.inQty===0 && c.returnQty===0){
+    html='<p>📝 今天还没有记录，点击"销售出单""进货入库"或"返货出库"开始吧。</p>';
+  }else{
+    html=`<p>📊 今天共完成 <strong>${c.orders}</strong> 笔销售，售出 <strong>${c.sold}</strong> 件，营业额 <strong>¥${fmtMoney(c.revenue)}</strong>，毛利 <strong>¥${fmtMoney(c.profit)}</strong>。</p>`;
+    if(c.revenue>0){
+      const avg=c.sold>0?c.revenue/c.sold:0;
+      html+=`<p>💰 客单价 <strong>¥${fmtMoney(c.orders>0?c.revenue/c.orders:0)}</strong>，件均价 <strong>¥${fmtMoney(avg)}</strong>，毛利率 <strong>${c.revenue>0?(c.profit/c.revenue*100).toFixed(0):0}%</strong>。</p>`;
+      if(c.revenue>=2000)html+='<p>🎉 业绩亮眼，继续保持！</p>';
+      else if(c.revenue>=500)html+='<p>👍 稳扎稳打，再接再厉。</p>';
+      else html+='<p>💪 加油，今天还有机会！</p>';
+    }
+    if(c.inQty>0){
+      html+=`<p>📥 今日进货入库 <strong>${c.inQty}</strong> 件。</p>`;
+    }
+    if(c.returnQty>0){
+      html+=`<p>↩️ 今日返货出库 <strong>${c.returnQty}</strong> 件（不计入营业额）。</p>`;
+    }
+  }
+  document.getElementById('todaySummary').innerHTML=html;
+
+  // 今日列表（显示销售、进货、返货）
+  const recs=getDayRecords(today).sort((a,b)=>(b.time||'').localeCompare(a.time||''));
+  document.getElementById('todayCount').textContent=`${recs.length} 条`;
+  document.getElementById('todayList').innerHTML=recs.length?recs.map(r=>{
+    if(r.type==='sale'){
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''}</div></div>
+        <div class="amt pos">+¥${fmtMoney(r.price*r.qty)}</div>
+      </div>`;
+    }else if(r.type==='in'){
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-in">进</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''}</div></div>
+        <div class="amt">¥${fmtMoney(r.price*r.qty)}</div>
+      </div>`;
+    }else{
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-out">返</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · 返货${r.qty}件${r.note?` · ${r.note}`:''}</div></div>
+        <div class="amt neg">-${r.qty}件</div>
+      </div>`;
+    }
+  }).join(''):'<div class="empty"><div class="ico">📋</div>暂无记录</div>';
+}
+
+function renderProducts(){
+  const ps=Object.values(DB.products);
+  document.getElementById('prodCount').textContent=`共 ${ps.length} 个商品`;
+  document.getElementById('productList').innerHTML=ps.length?ps.map(p=>{
+    const stockCls=p.stock===0?'stock-zero':(p.stock<=5?'stock-low':'');
+    const margin=p.sellPrice>0&&p.costPrice>0?((p.sellPrice-p.costPrice)/p.sellPrice*100).toFixed(0):'—';
+    const colorTag=p.color?`<span class="pcode">${p.color}</span>`:'';
+    const thumb=p.image?`<img class="prod-thumb" src="${p.image}" alt="">`:`<div class="prod-thumb-empty">👗</div>`;
+    return `<div class="product-item">
+      ${thumb}
+      <div style="flex:1;margin-left:10px;">
+        <div class="name">${p.name}${p.code?`<span class="pcode">${p.code}</span>`:''}${colorTag}</div>
+        <div class="pprices">进 <span class="in">¥${fmtMoney(p.costPrice)}</span> · 卖 <span class="out">¥${fmtMoney(p.sellPrice)}</span> · 毛利 ${margin}%</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="pstock ${stockCls}"><div class="num">${p.stock}</div><div style="font-size:10px;">库存</div></div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="icon-btn" onclick="quickStock('${p.id}',1)" title="+1">＋</button>
+          <button class="icon-btn" onclick="quickStock('${p.id}',-1)" title="-1">−</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="icon-btn" onclick="openProduct('${p.id}')" title="编辑">✎</button>
+          <button class="icon-btn" onclick="delProduct('${p.id}')" title="删除">🗑</button>
+        </div>
+      </div>
+    </div>`;
+  }).join(''):'<div class="empty"><div class="ico">👗</div>暂无商品<br><span style="font-size:12px;">点击上方"新增商品"或"进货入库"添加</span></div>';
+}
+
+function renderStats(){
+  document.getElementById('statsDate').textContent=formatDate(statsDate);
+  const c=calcDay(statsDate);
+  document.getElementById('dRevenue').textContent=fmtMoney(c.revenue);
+  document.getElementById('dProfit').textContent=fmtMoney(c.profit);
+  document.getElementById('dSold').textContent=c.sold;
+  document.getElementById('dReturn').textContent=c.returnQty;
+
+  let html=`<p>📊 ${formatDate(statsDate)}：营业额 <strong>¥${fmtMoney(c.revenue)}</strong>，毛利 <strong>¥${fmtMoney(c.profit)}</strong>，售出 <strong>${c.sold}</strong> 件，<strong>${c.orders}</strong> 笔。</p>`;
+  if(c.revenue>0){
+    html+=`<p>💰 毛利率 <strong>${(c.profit/c.revenue*100).toFixed(0)}%</strong>。</p>`;
+  }
+  if(c.inQty>0){
+    html+=`<p>📦 当日进货 <strong>${c.inQty}</strong> 件。</p>`;
+  }
+  if(c.returnQty>0){
+    html+=`<p>↩️ 当日返货 <strong>${c.returnQty}</strong> 件（不计营业额）。</p>`;
+  }
+  if(c.revenue===0&&c.inQty===0&&c.returnQty===0){
+    html='<p>📭 这一天没有记录。</p>';
+  }
+  document.getElementById('daySummary').innerHTML=html;
+
+  const recs=getDayRecords(statsDate).sort((a,b)=>(b.time||'').localeCompare(a.time||''));
+  document.getElementById('dayList').innerHTML=recs.length?recs.map(r=>{
+    if(r.type==='sale'){
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''} <a style="color:#e85d3b;font-size:11px;margin-left:6px;" onclick="delRecord('${r.id}')">删除</a></div></div>
+        <div class="amt pos">+¥${fmtMoney(r.price*r.qty)}</div>
+      </div>`;
+    }else if(r.type==='in'){
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-in">进</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''} <a style="color:#e85d3b;font-size:11px;margin-left:6px;" onclick="delRecord('${r.id}')">删除</a></div></div>
+        <div class="amt">¥${fmtMoney(r.price*r.qty)}</div>
+      </div>`;
+    }else{
+      return `<div class="list-item">
+        <div><div class="name"><span class="tag tag-out">返</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · 返货${r.qty}件${r.note?` · ${r.note}`:''} <a style="color:#e85d3b;font-size:11px;margin-left:6px;" onclick="delRecord('${r.id}')">删除</a></div></div>
+        <div class="amt neg">-${r.qty}件</div>
+      </div>`;
+    }
+  }).join(''):'<div class="empty"><div class="ico">📋</div>当日无记录</div>';
+}
+
+function renderHistory(){
+  const heatmap=document.getElementById('heatmap');
+  const days=[];
+  for(let i=29;i>=0;i--){
+    const d=new Date();
+    d.setDate(d.getDate()-i);
+    const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const c=calcDay(ds);
+    days.push({date:ds,rev:c.revenue,day:d.getDate()});
+  }
+  const max=Math.max(1,...days.map(d=>d.rev));
+  heatmap.innerHTML=days.map(d=>{
+    let lv=0;
+    if(d.rev>0){
+      const ratio=d.rev/max;
+      if(ratio>0.75)lv=4;else if(ratio>0.5)lv=3;else if(ratio>0.25)lv=2;else lv=1;
+    }
+    const cls=lv>0?'lv'+lv:'';
+    const title=d.rev>0?`${d.date} ¥${fmtMoney(d.rev)}`:d.date;
+    return `<div class="cell ${cls}" title="${title}">${d.day}</div>`;
+  }).join('');
+
+  const now=new Date();
+  const ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const monthRecs=DB.records.filter(r=>r.date.startsWith(ym));
+  let mRev=0,mSold=0,mDays=new Set();
+  monthRecs.forEach(r=>{
+    if(r.type==='sale'){mRev+=r.price*r.qty;mSold+=r.qty;mDays.add(r.date);}
+  });
+  document.getElementById('monthLabel').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
+  document.getElementById('mRevenue').textContent=fmtMoney(mRev);
+  document.getElementById('mSold').textContent=mSold;
+  const dayCount=mDays.size||1;
+  document.getElementById('monthAvg').innerHTML=`本月已记录 <strong>${mDays.size}</strong> 天，日均营业额 <strong>¥${fmtMoney(mRev/dayCount)}</strong>，日均销量 <strong>${(mSold/dayCount).toFixed(1)}</strong> 件`;
+
+  const dateSet=[...new Set(DB.records.map(r=>r.date))].sort().reverse().slice(0,10);
+  document.getElementById('historyList').innerHTML=dateSet.length?dateSet.map(d=>{
+    const c=calcDay(d);
+    const retStr=c.returnQty>0?` · 返${c.returnQty}件`:'';
+    return `<div class="list-item" style="cursor:pointer;" onclick="viewHistoryDay('${d}')">
+      <div><div class="name">${formatDate(d)}</div><div class="meta">售${c.sold}件 · 进${c.inQty}件${retStr}</div></div>
+      <div class="amt pos">¥${fmtMoney(c.revenue)}</div>
+    </div>`;
+  }).join(''):'<div class="empty"><div class="ico">📅</div>暂无历史记录</div>';
+}
+
+function viewHistoryDay(d){
+  statsDate=d;
+  switchTab('stats',document.querySelectorAll('.tabbar button')[2]);
+  renderStats();
+}
+function shiftDay(n){
+  const d=new Date(statsDate);
+  d.setDate(d.getDate()+n);
+  statsDate=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  renderStats();
+}
+function formatDate(s){
+  const [y,m,dd]=s.split('-');
+  const d=new Date(+y,+m-1,+dd);
+  const w=['日','一','二','三','四','五','六'][d.getDay()];
+  const today=todayStr();
+  if(s===today)return '今天 · '+m+'月'+dd+'日 周'+w;
+  const yest=new Date();yest.setDate(yest.getDate()-1);
+  if(s===yest.getFullYear()+'-'+String(yest.getMonth()+1).padStart(2,'0')+'-'+String(yest.getDate()).padStart(2,'0'))return '昨天 · '+m+'月'+dd+'日 周'+w;
+  return m+'月'+dd+'日 周'+w;
+}
+
+function renderAll(){
+  renderHome();
+  renderProducts();
+  renderStats();
+  renderHistory();
+}
+
+/* ============ Toast ============ */
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+/* ============ 数据导入导出 ============ */
+function exportData(){
+  const data=JSON.stringify(DB,null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='服装店数据_'+todayStr()+'.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('✓ 已导出');
+}
+function importData(){
+  document.getElementById('importFile').click();
+}
+function doImport(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!data.records&&!data.products)throw new Error('格式错误');
+      if(confirm('导入将合并到现有数据，是否继续？')){
+        if(data.products){
+          Object.keys(data.products).forEach(k=>{
+            DB.products[k]=data.products[k];
+          });
+        }
+        if(data.records){
+          DB.records=DB.records.concat(data.records);
+        }
+        saveDB();
+        renderAll();
+        toast('✓ 导入成功');
+      }
+    }catch(err){
+      toast('导入失败：文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+function clearAllData(){
+  if(!confirm('⚠️ 确定清空所有数据吗？此操作不可恢复！\n\n建议先导出数据备份。'))return;
+  if(!confirm('再次确认：真的要清空全部记录吗？'))return;
+  DB={products:{},records:[]};
+  saveDB();
+  renderAll();
+  toast('已清空');
+}
+
+/* ============ PWA ============ */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+/* ============ 初始化 ============ */
+loadDB();
+renderAll();
+
+// 点击外部关闭弹窗
+['saleModal','purchaseModal','productModal','returnModal'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{
+    if(e.target.id===id)closeModal(id);
+  });
+});
+
+// 防止 iOS 双击缩放
+let lastTouch=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(now-lastTouch<300)e.preventDefault();
+  lastTouch=now;
+},{passive:false});
+</script>
+</body>
+</html>
