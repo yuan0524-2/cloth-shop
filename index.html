@@ -473,7 +473,7 @@ body{
     <div class="card-title">本月汇总 <span class="sub" id="monthLabel"></span></div>
     <div class="stat-grid">
       <div class="stat-box stat-income">
-        <div class="label">月营业额</div>
+        <div class="label">月实收</div>
         <div class="value">¥<span id="mRevenue">0</span></div>
       </div>
       <div class="stat-box stat-sold">
@@ -1389,13 +1389,18 @@ function renderHistory(){
   const monthRecs=DB.records.filter(r=>r.date.startsWith(ym));
   let mRev=0,mSold=0,mDays=new Set();
   monthRecs.forEach(r=>{
-    if(r.type==='sale'){mRev+=r.price*r.qty;mSold+=r.qty;mDays.add(r.date);}
+    if(r.type==='sale'){
+      const paid=(r.paidPrice!==undefined?r.paidPrice:r.price)*r.qty;
+      mRev+=paid;
+      mSold+=r.qty;
+      mDays.add(r.date);
+    }
   });
   document.getElementById('monthLabel').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
   document.getElementById('mRevenue').textContent=fmtMoney(mRev);
   document.getElementById('mSold').textContent=mSold;
   const dayCount=mDays.size||1;
-  document.getElementById('monthAvg').innerHTML=`本月已记录 <strong>${mDays.size}</strong> 天，日均营业额 <strong>¥${fmtMoney(mRev/dayCount)}</strong>，日均销量 <strong>${(mSold/dayCount).toFixed(1)}</strong> 件`;
+  document.getElementById('monthAvg').innerHTML=`本月已记录 <strong>${mDays.size}</strong> 天，日均实收 <strong>¥${fmtMoney(mRev/dayCount)}</strong>，日均销量 <strong>${(mSold/dayCount).toFixed(1)}</strong> 件`;
 
   const dateSet=[...new Set(DB.records.map(r=>r.date))].sort().reverse().slice(0,10);
   document.getElementById('historyList').innerHTML=dateSet.length?dateSet.map(d=>{
