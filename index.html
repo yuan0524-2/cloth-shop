@@ -364,8 +364,9 @@ body{
     <div class="card-title">今日概览 <span class="sub" id="homeDate"></span></div>
     <div class="stat-grid">
       <div class="stat-box stat-income">
-        <div class="label">今日营业额</div>
+        <div class="label">今日实收</div>
         <div class="value">¥<span id="sRevenue">0</span></div>
+        <div style="font-size:11px;opacity:.85;margin-top:2px;">应收 ¥<span id="sReceivable">0</span></div>
       </div>
       <div class="stat-box stat-profit">
         <div class="label">今日毛利</div>
@@ -422,8 +423,9 @@ body{
     </div>
     <div class="stat-grid">
       <div class="stat-box stat-income">
-        <div class="label">营业额</div>
+        <div class="label">实收</div>
         <div class="value">¥<span id="dRevenue">0</span></div>
+        <div style="font-size:11px;opacity:.85;margin-top:2px;">应收 ¥<span id="dReceivable">0</span></div>
       </div>
       <div class="stat-box stat-profit">
         <div class="label">毛利</div>
@@ -544,6 +546,16 @@ body{
     <div class="cart-total">
       <span class="ct-label">合计（<span id="cartPieces">0</span> 件）</span>
       <span class="ct-value">¥<span id="cartTotal">0</span></span>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>实收金额（元）</label>
+        <input type="number" id="salePaid" placeholder="0" step="0.01" inputmode="decimal" oninput="onPaidInput()">
+      </div>
+      <div class="field">
+        <label>差额</label>
+        <input type="text" id="saleDiff" placeholder="¥0" disabled>
+      </div>
     </div>
     <div class="field">
       <label>备注（可选）</label>
@@ -752,6 +764,10 @@ function closeModal(id){
     saleQtyVal=1;
     document.getElementById('salePrice').value='';
     document.getElementById('saleNote').value='';
+    document.getElementById('salePaid').value='';
+    document.getElementById('saleDiff').value='';
+    document.getElementById('saleDiff').style.color='var(--text-sub)';
+    lastPaidTotal=0;
     saleCart=[];
   }else if(id==='purchaseModal'){
     document.getElementById('purProd').value='';
@@ -908,27 +924,60 @@ function renderCart(){
   const pieces=saleCart.reduce((a,b)=>a+b.qty,0);
   document.getElementById('cartTotal').textContent=fmtMoney(total);
   document.getElementById('cartPieces').textContent=pieces;
+  // 实收金额默认等于应���（如果用户没改过或清单变了）
+  const paidInput=document.getElementById('salePaid');
+  const curPaid=parseFloat(paidInput.value)||0;
+  if(curPaid===0||curPaid===lastPaidTotal){
+    paidInput.value=total.toFixed(2);
+    lastPaidTotal=total;
+  }
+  updatePaidDiff();
+}
+let lastPaidTotal=0;
+function onPaidInput(){
+  updatePaidDiff();
+}
+function updatePaidDiff(){
+  const total=saleCart.reduce((a,b)=>a+b.price*b.qty,0);
+  const paid=parseFloat(document.getElementById('salePaid').value)||0;
+  const diff=paid-total;
+  const el=document.getElementById('saleDiff');
+  if(Math.abs(diff)<0.01){
+    el.value='¥0（实收=应收）';
+    el.style.color='var(--text-sub)';
+  }else if(diff<0){
+    el.value=`-¥${fmtMoney(Math.abs(diff))}（少收）`;
+    el.style.color='var(--expense)';
+  }else{
+    el.value=`+¥${fmtMoney(diff)}（多收）`;
+    el.style.color='var(--income)';
+  }
 }
 function saveSale(){
   if(saleCart.length===0){toast('清单为空，请先加入商品');return;}
   const note=document.getElementById('saleNote').value.trim();
   const now=new Date().toTimeString().slice(0,5);
+  const total=saleCart.reduce((a,b)=>a+b.price*b.qty,0);
+  const paid=parseFloat(document.getElementById('salePaid').value)||0;
+  if(paid<=0){toast('请填写实收金额');return;}
+  // 按比例分摊实收到各商品（用于统计实际营业额）
+  const ratio=total>0?paid/total:1;
   // 逐个写入销售记录
   saleCart.forEach(c=>{
+    const paidPrice=Number((c.price*ratio).toFixed(2)); // 分摊后的实收单价
     DB.records.push({
       id:genId(),type:'sale',productId:c.productId,name:c.name,code:c.code,color:c.color,
-      price:c.price,costPrice:c.costPrice,qty:c.qty,note:note,
+      price:c.price,paidPrice:paidPrice,costPrice:c.costPrice,qty:c.qty,note:note,
       date:todayStr(),time:now
     });
     // 扣减库存
     DB.products[c.productId].stock-=c.qty;
   });
-  const total=saleCart.reduce((a,b)=>a+b.price*b.qty,0);
   const pieces=saleCart.reduce((a,b)=>a+b.qty,0);
   const kinds=saleCart.length;
   saveDB();
   closeModal('saleModal');
-  toast(`✓ 出单成功：${kinds} 种 ${pieces} 件 ¥${fmtMoney(total)}`);
+  toast(`✓ 出单成功：${kinds} 种 ${pieces} 件，应收 ¥${fmtMoney(total)}，实收 ¥${fmtMoney(paid)}`);
   renderAll();
 }
 // 货号输入事件
@@ -1152,10 +1201,12 @@ function getDayRecords(date){
 }
 function calcDay(date){
   const recs=getDayRecords(date);
-  let revenue=0,sold=0,orders=0,inQty=0,returnQty=0,costTotal=0,profit=0;
+  let revenue=0,paidTotal=0,sold=0,orders=0,inQty=0,returnQty=0,costTotal=0,profit=0;
   recs.forEach(r=>{
     if(r.type==='sale'){
       revenue+=r.price*r.qty;
+      const paid=(r.paidPrice!==undefined?r.paidPrice:r.price)*r.qty;
+      paidTotal+=paid;
       sold+=r.qty;
       orders++;
       const cp=r.costPrice||0;
@@ -1167,7 +1218,7 @@ function calcDay(date){
       returnQty+=r.qty;
     }
   });
-  return {revenue,sold,orders,inQty,returnQty,costTotal,profit};
+  return {revenue,paidTotal,sold,orders,inQty,returnQty,costTotal,profit};
 }
 
 function renderHome(){
@@ -1175,7 +1226,8 @@ function renderHome(){
   const c=calcDay(today);
   document.getElementById('topDate').textContent=formatDate(today);
   document.getElementById('homeDate').textContent=formatDate(today);
-  document.getElementById('sRevenue').textContent=fmtMoney(c.revenue);
+  document.getElementById('sRevenue').textContent=fmtMoney(c.paidTotal);
+  document.getElementById('sReceivable').textContent=fmtMoney(c.revenue);
   document.getElementById('sProfit').textContent=fmtMoney(c.profit);
   document.getElementById('sSold').textContent=c.sold;
   const totalStock=Object.values(DB.products).reduce((a,b)=>a+(b.stock||0),0);
@@ -1186,7 +1238,9 @@ function renderHome(){
   if(c.revenue===0 && c.inQty===0 && c.returnQty===0){
     html='<p>📝 今天还没有记录，点击"销售出单""进货入库"或"返货出库"开始吧。</p>';
   }else{
-    html=`<p>📊 今天共完成 <strong>${c.orders}</strong> 笔销售，售出 <strong>${c.sold}</strong> 件，营业额 <strong>¥${fmtMoney(c.revenue)}</strong>，毛利 <strong>¥${fmtMoney(c.profit)}</strong>。</p>`;
+    const diff=c.paidTotal-c.revenue;
+    const diffStr=Math.abs(diff)<0.01?'':(diff<0?`，少收 <strong>¥${fmtMoney(Math.abs(diff))}</strong>`:`，多收 <strong>¥${fmtMoney(diff)}</strong>`);
+    html=`<p>📊 今天共完成 <strong>${c.orders}</strong> 笔销售，售出 <strong>${c.sold}</strong> 件，应收 <strong>¥${fmtMoney(c.revenue)}</strong>，实收 <strong>¥${fmtMoney(c.paidTotal)}</strong>${diffStr}。</p>`;
     if(c.revenue>0){
       const avg=c.sold>0?c.revenue/c.sold:0;
       html+=`<p>💰 客单价 <strong>¥${fmtMoney(c.orders>0?c.revenue/c.orders:0)}</strong>，件均价 <strong>¥${fmtMoney(avg)}</strong>，毛利率 <strong>${c.revenue>0?(c.profit/c.revenue*100).toFixed(0):0}%</strong>。</p>`;
@@ -1208,9 +1262,11 @@ function renderHome(){
   document.getElementById('todayCount').textContent=`${recs.length} 条`;
   document.getElementById('todayList').innerHTML=recs.length?recs.map(r=>{
     if(r.type==='sale'){
+      const paid=r.paidPrice!==undefined?r.paidPrice:r.price;
+      const paidStr=(r.paidPrice!==undefined&&Math.abs(r.paidPrice-r.price)>0.01)?` → 实收¥${fmtMoney(paid*r.qty)}`:'';
       return `<div class="list-item">
-        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''}</div></div>
-        <div class="amt pos">+¥${fmtMoney(r.price*r.qty)}</div>
+        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${paidStr}${r.note?` · ${r.note}`:''}</div></div>
+        <div class="amt pos">+¥${fmtMoney(paid*r.qty)}</div>
       </div>`;
     }else if(r.type==='in'){
       return `<div class="list-item">
@@ -1258,12 +1314,15 @@ function renderProducts(){
 function renderStats(){
   document.getElementById('statsDate').textContent=formatDate(statsDate);
   const c=calcDay(statsDate);
-  document.getElementById('dRevenue').textContent=fmtMoney(c.revenue);
+  document.getElementById('dRevenue').textContent=fmtMoney(c.paidTotal);
+  document.getElementById('dReceivable').textContent=fmtMoney(c.revenue);
   document.getElementById('dProfit').textContent=fmtMoney(c.profit);
   document.getElementById('dSold').textContent=c.sold;
   document.getElementById('dReturn').textContent=c.returnQty;
 
-  let html=`<p>📊 ${formatDate(statsDate)}：营业额 <strong>¥${fmtMoney(c.revenue)}</strong>，毛利 <strong>¥${fmtMoney(c.profit)}</strong>，售出 <strong>${c.sold}</strong> 件，<strong>${c.orders}</strong> 笔。</p>`;
+  const diff=c.paidTotal-c.revenue;
+  const diffStr=Math.abs(diff)<0.01?'':(diff<0?`，少收 <strong>¥${fmtMoney(Math.abs(diff))}</strong>`:`，多收 <strong>¥${fmtMoney(diff)}</strong>`);
+  let html=`<p>📊 ${formatDate(statsDate)}：应收 <strong>¥${fmtMoney(c.revenue)}</strong>，实收 <strong>¥${fmtMoney(c.paidTotal)}</strong>${diffStr}，毛利 <strong>¥${fmtMoney(c.profit)}</strong>。</p>`;
   if(c.revenue>0){
     html+=`<p>💰 毛利率 <strong>${(c.profit/c.revenue*100).toFixed(0)}%</strong>。</p>`;
   }
@@ -1281,9 +1340,11 @@ function renderStats(){
   const recs=getDayRecords(statsDate).sort((a,b)=>(b.time||'').localeCompare(a.time||''));
   document.getElementById('dayList').innerHTML=recs.length?recs.map(r=>{
     if(r.type==='sale'){
+      const paid=r.paidPrice!==undefined?r.paidPrice:r.price;
+      const paidStr=(r.paidPrice!==undefined&&Math.abs(r.paidPrice-r.price)>0.01)?` → 实收¥${fmtMoney(paid*r.qty)}`:'';
       return `<div class="list-item">
-        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${r.note?` · ${r.note}`:''} <a style="color:#e85d3b;font-size:11px;margin-left:6px;" onclick="delRecord('${r.id}')">删除</a></div></div>
-        <div class="amt pos">+¥${fmtMoney(r.price*r.qty)}</div>
+        <div><div class="name"><span class="tag tag-sale">售</span>${r.name}${prodTags(r)}</div><div class="meta">${r.time} · ${r.qty}件 × ¥${fmtMoney(r.price)}${paidStr}${r.note?` · ${r.note}`:''} <a style="color:#e85d3b;font-size:11px;margin-left:6px;" onclick="delRecord('${r.id}')">删除</a></div></div>
+        <div class="amt pos">+¥${fmtMoney(paid*r.qty)}</div>
       </div>`;
     }else if(r.type==='in'){
       return `<div class="list-item">
