@@ -406,6 +406,19 @@ body{
     <div class="card-title">商品库存管理 <span class="sub" id="prodCount"></span></div>
     <button class="btn" onclick="openProduct()">➕ 新增商品</button>
   </div>
+  <div class="card" id="stockSummaryCard" style="display:none;">
+    <div class="card-title">库存汇总</div>
+    <div class="stat-grid">
+      <div class="stat-box stat-stock">
+        <div class="label">库存总件数</div>
+        <div class="value"><span id="totalStockQty">0</span><span class="unit">件</span></div>
+      </div>
+      <div class="stat-box stat-count">
+        <div class="label">库存总金额（进价）</div>
+        <div class="value">¥<span id="totalStockAmt">0</span></div>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <div class="card-title">商品列表（货号/进价/卖价/库存）</div>
     <div id="productList"></div>
@@ -1287,6 +1300,17 @@ function renderHome(){
 function renderProducts(){
   const ps=Object.values(DB.products);
   document.getElementById('prodCount').textContent=`共 ${ps.length} 个商品`;
+  // 库存汇总
+  const totalQty=ps.reduce((a,b)=>a+(b.stock||0),0);
+  const totalAmt=ps.reduce((a,b)=>a+(b.stock||0)*(b.costPrice||0),0);
+  const summaryCard=document.getElementById('stockSummaryCard');
+  if(ps.length>0){
+    summaryCard.style.display='block';
+    document.getElementById('totalStockQty').textContent=totalQty;
+    document.getElementById('totalStockAmt').textContent=fmtMoney(totalAmt);
+  }else{
+    summaryCard.style.display='none';
+  }
   document.getElementById('productList').innerHTML=ps.length?ps.map(p=>{
     const stockCls=p.stock===0?'stock-zero':(p.stock<=5?'stock-low':'');
     const margin=p.sellPrice>0&&p.costPrice>0?((p.sellPrice-p.costPrice)/p.sellPrice*100).toFixed(0):'—';
@@ -1299,7 +1323,7 @@ function renderProducts(){
         <div class="pprices">进 <span class="in">¥${fmtMoney(p.costPrice)}</span> · 卖 <span class="out">¥${fmtMoney(p.sellPrice)}</span> · 毛利 ${margin}%</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        <div class="pstock ${stockCls}"><div class="num">${p.stock}</div><div style="font-size:10px;">库存</div></div>
+        <div class="pstock ${stockCls}"><div class="num">${p.stock}</div><div style="font-size:10px;">库存</div><div style="font-size:10px;color:var(--expense);margin-top:1px;">¥${fmtMoney(p.stock*p.costPrice)}</div></div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           <button class="icon-btn" onclick="quickStock('${p.id}',1)" title="+1">＋</button>
           <button class="icon-btn" onclick="quickStock('${p.id}',-1)" title="-1">−</button>
