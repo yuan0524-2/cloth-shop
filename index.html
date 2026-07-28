@@ -209,17 +209,18 @@ body{
 .modal-title{font-size:16px;font-weight:600;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
 .modal-title .close{font-size:22px;color:var(--text-sub);cursor:pointer;line-height:1;}
 
-/* 日历热力图 */
-.heatmap{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+/* 营业额表格 */
+.heatmap{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;}
 .heatmap .cell{
-  aspect-ratio:1;border-radius:5px;background:#eee;
-  display:flex;align-items:center;justify-content:center;
-  font-size:9px;color:rgba(0,0,0,.5);
+  border-radius:6px;background:#f0f1f5;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:6px 2px;min-height:42px;
 }
-.heatmap .lv1{background:#ffd1dc;}
-.heatmap .lv2{background:#ff9bb3;}
-.heatmap .lv3{background:#f0658a;color:#fff;}
-.heatmap .lv4{background:#c11d4e;color:#fff;}
+.heatmap .cell .c-date{font-size:9px;color:var(--text-sub);margin-bottom:2px;}
+.heatmap .cell .c-amt{font-size:11px;font-weight:600;color:var(--text);}
+.heatmap .cell.has-data{background:var(--primary-light);}
+.heatmap .cell.has-data .c-amt{color:var(--primary-dark);}
+.heatmap .cell.today{border:2px solid var(--primary);}
 
 /* 商品列表项 */
 .product-item{
@@ -469,16 +470,10 @@ body{
 <!-- 历史 -->
 <div class="view" id="view-history">
   <div class="card">
-    <div class="card-title">近30天营业热力图</div>
+    <div class="card-title">近30天实收金额</div>
     <div class="heatmap" id="heatmap"></div>
-    <div style="display:flex;gap:6px;align-items:center;margin-top:10px;font-size:11px;color:var(--text-sub);">
-      <span>少</span>
-      <span style="width:14px;height:14px;background:#eee;border-radius:3px;"></span>
-      <span style="width:14px;height:14px;background:#ffd1dc;border-radius:3px;"></span>
-      <span style="width:14px;height:14px;background:#ff9bb3;border-radius:3px;"></span>
-      <span style="width:14px;height:14px;background:#f0658a;border-radius:3px;"></span>
-      <span style="width:14px;height:14px;background:#c11d4e;border-radius:3px;"></span>
-      <span>多</span>
+    <div style="margin-top:10px;font-size:11px;color:var(--text-sub);">
+      粉色 = 有营业额，边框 = 今天
     </div>
   </div>
 
@@ -1051,8 +1046,7 @@ function savePurchase(){
   if(v==='__new'){
     const code=document.getElementById('purCode').value.trim();
     const color=document.getElementById('purColor').value.trim();
-    const name=document.getElementById('purName').value.trim();
-    if(!name){toast('请填写商品名称');return;}
+    const name=document.getElementById('purName').value.trim()||code||'未命名';
     pid=genId();
     DB.products[pid]={id:pid,code:code,color:color,name:name,costPrice:cost,sellPrice:sellPrice,stock:0,image:purImgData};
   }else{
@@ -1152,11 +1146,10 @@ function saveProduct(){
   const id=document.getElementById('pId').value||genId();
   const code=document.getElementById('pCode').value.trim();
   const color=document.getElementById('pColor').value.trim();
-  const name=document.getElementById('pName').value.trim();
+  const name=document.getElementById('pName').value.trim()||code||'未命名';
   const cost=parseFloat(document.getElementById('pCost').value)||0;
   const sell=parseFloat(document.getElementById('pSell').value)||0;
   const stock=parseInt(document.getElementById('pStock').value)||0;
-  if(!name){toast('请填写商品名称');return;}
   DB.products[id]=Object.assign({},DB.products[id],{
     id:id,code:code,color:color,name:name,costPrice:cost,sellPrice:sell,stock:stock
   });
@@ -1388,24 +1381,20 @@ function renderStats(){
 
 function renderHistory(){
   const heatmap=document.getElementById('heatmap');
+  const today=todayStr();
   const days=[];
   for(let i=29;i>=0;i--){
     const d=new Date();
     d.setDate(d.getDate()-i);
     const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const c=calcDay(ds);
-    days.push({date:ds,rev:c.revenue,day:d.getDate()});
+    days.push({date:ds,paid:c.paidTotal,day:d.getMonth()+1+'/'+d.getDate(),isToday:ds===today});
   }
-  const max=Math.max(1,...days.map(d=>d.rev));
   heatmap.innerHTML=days.map(d=>{
-    let lv=0;
-    if(d.rev>0){
-      const ratio=d.rev/max;
-      if(ratio>0.75)lv=4;else if(ratio>0.5)lv=3;else if(ratio>0.25)lv=2;else lv=1;
-    }
-    const cls=lv>0?'lv'+lv:'';
-    const title=d.rev>0?`${d.date} ¥${fmtMoney(d.rev)}`:d.date;
-    return `<div class="cell ${cls}" title="${title}">${d.day}</div>`;
+    const cls=d.paid>0?'has-data':'';
+    const todayCls=d.isToday?'today':'';
+    const amtStr=d.paid>0?'¥'+fmtMoney(d.paid):'—';
+    return `<div class="cell ${cls} ${todayCls}" title="${d.date} ¥${fmtMoney(d.paid)}"><div class="c-date">${d.day}</div><div class="c-amt">${amtStr}</div></div>`;
   }).join('');
 
   const now=new Date();
