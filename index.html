@@ -1047,6 +1047,11 @@ function savePurchase(){
     const code=document.getElementById('purCode').value.trim();
     const color=document.getElementById('purColor').value.trim();
     const name=document.getElementById('purName').value.trim()||code||'未命名';
+    // 货号重复校验
+    if(code){
+      const dup=Object.values(DB.products).find(p=>p.code===code);
+      if(dup){toast(`货号「${code}」已存在，请直接选择该商品`);return;}
+    }
     pid=genId();
     DB.products[pid]={id:pid,code:code,color:color,name:name,costPrice:cost,sellPrice:sellPrice,stock:0,image:purImgData};
   }else{
@@ -1150,6 +1155,11 @@ function saveProduct(){
   const cost=parseFloat(document.getElementById('pCost').value)||0;
   const sell=parseFloat(document.getElementById('pSell').value)||0;
   const stock=parseInt(document.getElementById('pStock').value)||0;
+  // 货号重复校验
+  if(code){
+    const dup=Object.values(DB.products).find(p=>p.code===code&&p.id!==id);
+    if(dup){toast(`货号「${code}」已存在（${dup.name}）`);return;}
+  }
   DB.products[id]=Object.assign({},DB.products[id],{
     id:id,code:code,color:color,name:name,costPrice:cost,sellPrice:sell,stock:stock
   });
