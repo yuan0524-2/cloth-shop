@@ -407,6 +407,13 @@ body{
     <div class="card-title">商品库存管理 <span class="sub" id="prodCount"></span></div>
     <button class="btn" onclick="openProduct()">➕ 新增商品</button>
   </div>
+  <div class="card">
+    <div class="card-title">搜索商品</div>
+    <div class="field" style="margin-bottom:0;">
+      <input type="text" id="searchInput" placeholder="输入货号、名称或颜色搜索" oninput="onSearchInput()">
+    </div>
+    <div id="searchResult" style="margin-top:10px;"></div>
+  </div>
   <div class="card" id="stockSummaryCard" style="display:none;">
     <div class="card-title">库存汇总</div>
     <div class="stat-grid">
@@ -591,7 +598,8 @@ body{
       <div class="field-row">
         <div class="field">
           <label>货号</label>
-          <input type="text" id="purCode" placeholder="如：A001">
+          <input type="text" id="purCode" placeholder="如：A001" oninput="checkPurCodeDup()">
+          <div id="purCodeHint" style="font-size:11px;margin-top:3px;min-height:14px;"></div>
         </div>
         <div class="field">
           <label>颜色</label>
@@ -688,7 +696,8 @@ body{
     <div class="field-row">
       <div class="field">
         <label>货号</label>
-        <input type="text" id="pCode" placeholder="如：A001">
+        <input type="text" id="pCode" placeholder="如：A001" oninput="checkCodeDup()">
+        <div id="pCodeHint" style="font-size:11px;margin-top:3px;min-height:14px;"></div>
       </div>
       <div class="field">
         <label>颜色</label>
@@ -782,10 +791,12 @@ function closeModal(id){
     document.getElementById('purNewFields').style.display='none';
     ['purCode','purColor','purName','purSellPrice','purCost','purQty','purNote'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('purQty').value='1';
+    document.getElementById('purCodeHint').innerHTML='';
     clearPurImg();
   }else if(id==='productModal'){
     ['pCode','pColor','pName','pCost','pSell','pStock','pId'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('pStock').value='0';
+    document.getElementById('pCodeHint').innerHTML='';
   }else if(id==='returnModal'){
     document.getElementById('retProd').value='';
     document.getElementById('retProdInfo').style.display='none';
@@ -1131,6 +1142,39 @@ function saveReturn(){
 }
 
 /* ============ 商品管理 ============ */
+/* ============ 货号实时校验 ============ */
+function checkCodeDup(){
+  const code=document.getElementById('pCode').value.trim();
+  const hint=document.getElementById('pCodeHint');
+  const id=document.getElementById('pId').value; // 编辑时排除自身
+  if(!code){hint.innerHTML='';return true;}
+  const dup=Object.values(DB.products).find(p=>p.code===code&&p.id!==id);
+  if(dup){
+    hint.innerHTML=`⚠️ 货号「${code}」已存在（${dup.name}）`;
+    hint.style.color='var(--expense)';
+    return false;
+  }else{
+    hint.innerHTML='✓ 货号可用';
+    hint.style.color='var(--income)';
+    return true;
+  }
+}
+function checkPurCodeDup(){
+  const code=document.getElementById('purCode').value.trim();
+  const hint=document.getElementById('purCodeHint');
+  if(!code){hint.innerHTML='';return true;}
+  const dup=Object.values(DB.products).find(p=>p.code===code);
+  if(dup){
+    hint.innerHTML=`⚠️ 货号「${code}」已存在（${dup.name}），请直接选择该商品`;
+    hint.style.color='var(--expense)';
+    return false;
+  }else{
+    hint.innerHTML='✓ 货号可用';
+    hint.style.color='var(--income)';
+    return true;
+  }
+}
+
 function openProduct(id){
   if(id){
     const p=DB.products[id];
@@ -1142,6 +1186,7 @@ function openProduct(id){
     document.getElementById('pCost').value=p.costPrice||'';
     document.getElementById('pSell').value=p.sellPrice||'';
     document.getElementById('pStock').value=p.stock||0;
+    setTimeout(checkCodeDup,50); // 编辑时触发校验
   }else{
     document.getElementById('productModalTitle').textContent='新增商品';
   }
@@ -1298,6 +1343,41 @@ function renderHome(){
       </div>`;
     }
   }).join(''):'<div class="empty"><div class="ico">📋</div>暂无记录</div>';
+}
+
+/* ============ 搜索商品 ============ */
+function onSearchInput(){
+  const q=document.getElementById('searchInput').value.trim().toLowerCase();
+  const result=document.getElementById('searchResult');
+  if(!q){
+    result.innerHTML='<div style="color:var(--text-sub);font-size:13px;text-align:center;padding:8px;">输入货号、名称或颜色进行搜索</div>';
+    return;
+  }
+  const matches=Object.values(DB.products).filter(p=>
+    (p.code||'').toLowerCase().includes(q)||
+    (p.name||'').toLowerCase().includes(q)||
+    (p.color||'').toLowerCase().includes(q)
+  );
+  if(matches.length===0){
+    result.innerHTML='<div style="color:var(--text-sub);font-size:13px;text-align:center;padding:8px;">未找到匹配商品</div>';
+    return;
+  }
+  result.innerHTML=matches.map(p=>{
+    const thumb=p.image?`<img class="prod-thumb" src="${p.image}" alt="">`:`<div class="prod-thumb-empty">👗</div>`;
+    const margin=p.sellPrice>0&&p.costPrice>0?((p.sellPrice-p.costPrice)/p.sellPrice*100).toFixed(0):'—';
+    const stockCls=p.stock===0?'stock-zero':(p.stock<=5?'stock-low':'');
+    return `<div class="product-item" style="cursor:pointer;" onclick="openProduct('${p.id}')">
+      ${thumb}
+      <div style="flex:1;margin-left:10px;">
+        <div class="name">${p.name}${p.code?`<span class="pcode">${p.code}</span>`:''}${p.color?`<span class="pcode">${p.color}</span>`:''}</div>
+        <div class="pprices">进 <span class="in">¥${fmtMoney(p.costPrice)}</span> · 卖 <span class="out">¥${fmtMoney(p.sellPrice)}</span> · 毛利 ${margin}%</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="pstock ${stockCls}"><div class="num">${p.stock}</div><div style="font-size:10px;">库存</div></div>
+        <button class="icon-btn" onclick="event.stopPropagation();openProduct('${p.id}')" title="编辑">✎</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function renderProducts(){
@@ -1463,6 +1543,7 @@ function renderAll(){
   renderProducts();
   renderStats();
   renderHistory();
+  onSearchInput(); // 刷新搜索结果
 }
 
 /* ============ Toast ============ */
