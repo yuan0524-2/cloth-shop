@@ -588,11 +588,10 @@ body{
       <span class="close" onclick="closeModal('purchaseModal')">×</span>
     </div>
     <div class="field">
-      <label>选择商品（或新增）</label>
-      <select id="purProd" onchange="onPurProdChange()">
-        <option value="">— 选择已有商品 —</option>
-        <option value="__new">➕ 新商品…</option>
-      </select>
+      <label>输入货号搜索商品（或新增）</label>
+      <input type="text" id="purProdInput" placeholder="输入货号搜索，留空则新增" oninput="onPurProdSearch()" list="purProdList">
+      <datalist id="purProdList"></datalist>
+      <div id="purProdInfo" style="display:none;margin-top:6px;"></div>
     </div>
     <div id="purNewFields" style="display:none;">
       <div class="field-row">
@@ -609,19 +608,6 @@ body{
       <div class="field">
         <label>商品名称</label>
         <input type="text" id="purName" placeholder="如：连衣裙">
-      </div>
-    </div>
-    <div class="field">
-      <label>商品图片</label>
-      <div class="img-upload">
-        <div class="img-preview" id="purImgPreview">
-          <span class="placeholder">📷</span>
-        </div>
-        <div class="img-actions">
-          <button onclick="document.getElementById('purImgFile').click()">选择图片</button>
-          <button class="btn-clear" onclick="clearPurImg()">移除</button>
-        </div>
-        <input type="file" id="purImgFile" accept="image/*" style="display:none" onchange="onPurImgChange(event)">
       </div>
     </div>
     <div class="field-row">
@@ -663,12 +649,11 @@ body{
       ℹ️ 返货只减少库存，不计入营业额（如：退回供应商、调拨他店、损耗等）
     </div>
     <div class="field">
-      <label>选择商品</label>
-      <select id="retProd" onchange="onRetProdChange()">
-        <option value="">— 请选择商品 —</option>
-      </select>
-    </div>
-    <div id="retProdInfo" style="display:none;margin:-6px 0 12px;padding:10px 12px;background:#fafbfc;border-radius:10px;font-size:13px;color:var(--text-sub);">
+      <label>输入货号搜索商品</label>
+      <input type="text" id="retProdInput" placeholder="输入货号搜索" oninput="onRetProdSearch()" list="retProdList">
+      <datalist id="retProdList"></datalist>
+      <div id="retProdInfo" style="display:none;margin-top:6px;padding:10px 12px;background:#fafbfc;border-radius:10px;font-size:13px;color:var(--text-sub);">
+      </div>
     </div>
     <div class="field">
       <label>返货数量</label>
@@ -736,7 +721,6 @@ let DB={products:{},records:[]};
 let statsDate=todayStr();
 let saleQtyVal=1;
 let retQtyVal=1;
-let purImgData=''; // 进货图片 base64
 
 function todayStr(){
   const d=new Date();
@@ -787,42 +771,24 @@ function closeModal(id){
     lastPaidTotal=0;
     saleCart=[];
   }else if(id==='purchaseModal'){
-    document.getElementById('purProd').value='';
+    document.getElementById('purProdInput').value='';
+    document.getElementById('purProdInfo').style.display='none';
     document.getElementById('purNewFields').style.display='none';
     ['purCode','purColor','purName','purSellPrice','purCost','purQty','purNote'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('purQty').value='1';
     document.getElementById('purCodeHint').innerHTML='';
-    clearPurImg();
+    document.getElementById('purTotal').value='';
   }else if(id==='productModal'){
     ['pCode','pColor','pName','pCost','pSell','pStock','pId'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('pStock').value='0';
     document.getElementById('pCodeHint').innerHTML='';
   }else if(id==='returnModal'){
-    document.getElementById('retProd').value='';
+    document.getElementById('retProdInput').value='';
     document.getElementById('retProdInfo').style.display='none';
     document.getElementById('retQty').textContent='1';
     retQtyVal=1;
     document.getElementById('retReason').value='';
   }
-}
-
-/* ============ 进货图片 ============ */
-function onPurImgChange(e){
-  const file=e.target.files[0];
-  if(!file)return;
-  if(file.size>2*1024*1024){toast('图片不能超过2MB');return;}
-  const reader=new FileReader();
-  reader.onload=()=>{
-    purImgData=reader.result;
-    const preview=document.getElementById('purImgPreview');
-    preview.innerHTML=`<img src="${purImgData}" alt="">`;
-  };
-  reader.readAsDataURL(file);
-}
-function clearPurImg(){
-  purImgData='';
-  document.getElementById('purImgPreview').innerHTML='<span class="placeholder">📷</span>';
-  document.getElementById('purImgFile').value='';
 }
 
 /* ============ 销售出单（购物车模式） ============ */
@@ -1006,32 +972,56 @@ document.addEventListener('input',e=>{
 
 /* ============ 进货入库 ============ */
 function openPurchase(){
-  const sel=document.getElementById('purProd');
-  sel.innerHTML='<option value="">— 选择已有商品 —</option><option value="__new">➕ 新商品…</option>'+
-    Object.values(DB.products).map(p=>
-      `<option value="${p.id}">${p.name}${p.color?'·'+p.color:''}（${p.code||'无货号'}）· 当前库存${p.stock}件</option>`
-    ).join('');
+  document.getElementById('purProdInput').value='';
+  document.getElementById('purProdInfo').style.display='none';
+  document.getElementById('purNewFields').style.display='none';
+  ['purCode','purColor','purName','purSellPrice','purCost','purQty','purNote'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('purQty').value='1';
+  document.getElementById('purCodeHint').innerHTML='';
+  document.getElementById('purTotal').value='';
+  refreshPurCodeList();
   openModal('purchaseModal');
+  setTimeout(()=>document.getElementById('purProdInput').focus(),300);
 }
-function onPurProdChange(){
-  const v=document.getElementById('purProd').value;
-  document.getElementById('purNewFields').style.display=(v==='__new')?'block':'none';
-  // 选已有商品时带出销售价和图片
-  if(v && v!=='__new'){
-    const p=DB.products[v];
-    document.getElementById('purSellPrice').value=p.sellPrice||'';
-    if(p.image){
-      purImgData=p.image;
-      document.getElementById('purImgPreview').innerHTML=`<img src="${purImgData}" alt="">`;
-    }else{
-      clearPurImg();
-    }
-  }else{
-    // 新商品：清空
-    document.getElementById('purSellPrice').value='';
-    clearPurImg();
+function refreshPurCodeList(){
+  const codes=Object.values(DB.products).filter(p=>p.code).map(p=>p.code);
+  const list=document.getElementById('purProdList');
+  list.innerHTML=codes.map(c=>`<option value="${c}">`).join('');
+}
+function onPurProdSearch(){
+  const code=document.getElementById('purProdInput').value.trim();
+  const info=document.getElementById('purProdInfo');
+  const newFields=document.getElementById('purNewFields');
+  if(!code){
+    info.style.display='none';
+    newFields.style.display='none';
+    return;
   }
-  updatePurTotal();
+  const p=Object.values(DB.products).find(p=>p.code===code);
+  if(p){
+    // 找到已有商品
+    info.style.display='block';
+    info.innerHTML=`<div style="display:flex;align-items:center;gap:8px;">`+
+      (p.image?`<img src="${p.image}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;">`:'')+
+      `<div><strong>${p.name}</strong>${p.color?` · ${p.color}`:''} · 库存 <strong>${p.stock}</strong>件 · 进价 ¥${fmtMoney(p.costPrice)} · 卖价 <span class="price-tag">¥${fmtMoney(p.sellPrice)}</span></div></div>`;
+    newFields.style.display='none';
+    // 自动填入已有商品的进价和卖价
+    document.getElementById('purCost').value=p.costPrice||'';
+    document.getElementById('purSellPrice').value=p.sellPrice||'';
+    // 清除新增字段
+    document.getElementById('purCode').value='';
+    document.getElementById('purColor').value='';
+    document.getElementById('purName').value='';
+    document.getElementById('purCodeHint').innerHTML='';
+    updatePurTotal();
+  }else{
+    // 未找到，显示为新增商品
+    info.style.display='block';
+    info.innerHTML=`<span style="color:var(--primary);">➕ 将作为新商品「${code}」入库</span>`;
+    newFields.style.display='block';
+    document.getElementById('purCode').value=code;
+    checkPurCodeDup();
+  }
 }
 function updatePurTotal(){
   const cost=parseFloat(document.getElementById('purCost').value)||0;
@@ -1043,8 +1033,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='purCost'||e.target.id==='purQty')updatePurTotal();
 });
 function savePurchase(){
-  const v=document.getElementById('purProd').value;
-  if(!v){toast('请选择商品或新商品');return;}
+  const codeInput=document.getElementById('purProdInput').value.trim();
   const cost=parseFloat(document.getElementById('purCost').value)||0;
   const qty=parseInt(document.getElementById('purQty').value)||0;
   const sellPrice=parseFloat(document.getElementById('purSellPrice').value)||0;
@@ -1053,25 +1042,24 @@ function savePurchase(){
   if(sellPrice<=0){toast('请填写销售价');return;}
   const note=document.getElementById('purNote').value.trim();
 
+  // 检查是否匹配已有商品
+  const existP=codeInput?Object.values(DB.products).find(p=>p.code===codeInput):null;
   let pid;
-  if(v==='__new'){
-    const code=document.getElementById('purCode').value.trim();
-    const color=document.getElementById('purColor').value.trim();
-    const name=document.getElementById('purName').value.trim()||code||'未命名';
-    // 货号重复校验
-    if(code){
-      const dup=Object.values(DB.products).find(p=>p.code===code);
-      if(dup){toast(`货号「${code}」已存在，请直接选择该商品`);return;}
-    }
-    pid=genId();
-    DB.products[pid]={id:pid,code:code,color:color,name:name,costPrice:cost,sellPrice:sellPrice,stock:0,image:purImgData};
-  }else{
-    pid=v;
+  if(existP){
+    pid=existP.id;
     // 更新进价和销售价（最新）
-    DB.products[pid].costPrice=cost;
-    DB.products[pid].sellPrice=sellPrice;
-    // 如果上传了新图片，更新
-    if(purImgData)DB.products[pid].image=purImgData;
+    existP.costPrice=cost;
+    existP.sellPrice=sellPrice;
+  }else{
+    // 新增商品
+    if(!codeInput){toast('请输入货号');return;}
+    const color=document.getElementById('purColor').value.trim();
+    const name=document.getElementById('purName').value.trim()||codeInput||'未命名';
+    // 货号重复校验
+    const dup=Object.values(DB.products).find(p=>p.code===codeInput);
+    if(dup){toast(`货号「${codeInput}」已存在（${dup.name}）`);return;}
+    pid=genId();
+    DB.products[pid]={id:pid,code:codeInput,color:color,name:name,costPrice:cost,sellPrice:sellPrice,stock:0,image:''};
   }
 
   // 写入进货记录
@@ -1091,45 +1079,61 @@ function savePurchase(){
 
 /* ============ 返货出库 ============ */
 function openReturn(){
-  const sel=document.getElementById('retProd');
-  sel.innerHTML='<option value="">— 请选择商品 —</option>'+
-    Object.values(DB.products).filter(p=>p.stock>0).map(p=>
-      `<option value="${p.id}">${p.name}${p.color?'·'+p.color:''}（${p.code||'无货号'}）· 库存${p.stock}件</option>`
-    ).join('');
-  if(Object.values(DB.products).filter(p=>p.stock>0).length===0){
-    sel.innerHTML='<option value="">— 暂无库存商品 —</option>';
-  }
-  openModal('returnModal');
-}
-function onRetProdChange(){
-  const id=document.getElementById('retProd').value;
-  const info=document.getElementById('retProdInfo');
-  if(!id){info.style.display='none';return;}
-  const p=DB.products[id];
-  info.style.display='block';
-  info.innerHTML=`货号 <strong>${p.code||'—'}</strong>${p.color?` · 颜色 <strong>${p.color}</strong>`:''} · 库存 <strong>${p.stock}</strong>件 · 进价 ¥${fmtMoney(p.costPrice)}`;
+  document.getElementById('retProdInput').value='';
+  document.getElementById('retProdInfo').style.display='none';
   retQtyVal=1;
   document.getElementById('retQty').textContent='1';
+  document.getElementById('retReason').value='';
+  refreshRetCodeList();
+  openModal('returnModal');
+  setTimeout(()=>document.getElementById('retProdInput').focus(),300);
+}
+function refreshRetCodeList(){
+  const codes=Object.values(DB.products).filter(p=>p.stock>0&&p.code).map(p=>p.code);
+  const list=document.getElementById('retProdList');
+  list.innerHTML=codes.map(c=>`<option value="${c}">`).join('');
+}
+function onRetProdSearch(){
+  const code=document.getElementById('retProdInput').value.trim();
+  const info=document.getElementById('retProdInfo');
+  if(!code){
+    info.style.display='none';
+    retQtyVal=1;
+    document.getElementById('retQty').textContent='1';
+    return;
+  }
+  const p=Object.values(DB.products).find(p=>p.code===code);
+  if(p){
+    info.style.display='block';
+    info.innerHTML=(p.image?`<img src="${p.image}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px;">`:'')+
+      `<strong>${p.name}</strong>${p.color?` · ${p.color}`:''} · 库存 <strong>${p.stock}</strong>件 · 进价 ¥${fmtMoney(p.costPrice)}`;
+    retQtyVal=1;
+    document.getElementById('retQty').textContent='1';
+  }else{
+    info.style.display='block';
+    info.innerHTML=`<span style="color:var(--expense);">未找到货号「${code}」的商品</span>`;
+  }
 }
 function retQty(n){
-  const id=document.getElementById('retProd').value;
-  if(!id){toast('请先选择商品');return;}
-  const p=DB.products[id];
+  const code=document.getElementById('retProdInput').value.trim();
+  if(!code){toast('请先输入货号');return;}
+  const p=Object.values(DB.products).find(p=>p.code===code);
+  if(!p){toast('未找到该货号的商品');return;}
   retQtyVal=Math.max(1,Math.min(p.stock,retQtyVal+n));
   document.getElementById('retQty').textContent=retQtyVal;
 }
 function saveReturn(){
-  const id=document.getElementById('retProd').value;
-  if(!id){toast('请选择商品');return;}
-  const p=DB.products[id];
-  if(!p){toast('商品不存在');return;}
+  const code=document.getElementById('retProdInput').value.trim();
+  if(!code){toast('请输入货号');return;}
+  const p=Object.values(DB.products).find(p=>p.code===code);
+  if(!p){toast(`未找到货号「${code}」的商品`);return;}
   const reason=document.getElementById('retReason').value.trim();
-  if(retQtyVal<=0){toast('数量必须��于0');return;}
+  if(retQtyVal<=0){toast('数量必须大于0');return;}
   if(retQtyVal>p.stock){toast(`库存不足，当前仅剩 ${p.stock} 件`);return;}
 
   // 写入返货记录（type=return，不算营业额）
   DB.records.push({
-    id:genId(),type:'return',productId:id,name:p.name,code:p.code||'',color:p.color||'',
+    id:genId(),type:'return',productId:p.id,name:p.name,code:p.code||'',color:p.color||'',
     price:0,costPrice:p.costPrice||0,qty:retQtyVal,note:reason,
     date:todayStr(),time:new Date().toTimeString().slice(0,5)
   });
@@ -1140,7 +1144,6 @@ function saveReturn(){
   toast('✓ 返货成功');
   renderAll();
 }
-
 /* ============ 商品管理 ============ */
 /* ============ 货号实时校验 ============ */
 function checkCodeDup(){
